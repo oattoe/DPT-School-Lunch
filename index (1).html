@@ -1,0 +1,3066 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ระบบกรอกเอกสารอาหารกลางวัน</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #eef2f6;
+      --surface: #ffffff;
+      --border: #d8e0ea;
+      --ink: #182230;
+      --muted: #5b6778;
+      --brand: #1e3a5f;
+      --brand-hover: #152b47;
+      --brand-ink: #ffffff;
+      --accent: #0f766e;
+      --accent-soft: #ecfdf5;
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+      --radius: 10px;
+      --shadow: 0 2px 6px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --ui-font: "Sarabun", "TH Sarabun New", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --doc-font: "CustomTHSarabun", "TH Sarabun New", "Sarabun", "AngsanaUPC", "Cordia New", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--ui-font);
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.5;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .topbar-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand-block h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--brand);
+      line-height: 1.25;
+    }
+    .brand-block p {
+      margin: 2px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .doc-mode-bar {
+      background: #f8fafc;
+      border-top: 1px solid var(--border);
+    }
+    .doc-mode-inner {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 8px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .doc-mode-tab {
+      font-family: var(--ui-font);
+      font-size: 14px;
+      font-weight: 700;
+      padding: 7px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .doc-mode-tab:hover {
+      border-color: #94a3b8;
+      color: var(--ink);
+    }
+    .doc-mode-tab.active {
+      background: var(--brand);
+      color: #ffffff;
+      border-color: var(--brand);
+    }
+    .mode-hidden {
+      display: none !important;
+    }
+
+    .btn {
+      font-family: var(--ui-font);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s, transform 0.05s;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+    .btn-primary { background: var(--brand); color: var(--brand-ink); }
+    .btn-primary:hover { background: var(--brand-hover); }
+    .btn-accent { background: var(--accent); color: #ffffff; }
+    .btn-accent:hover { background: #0d625b; }
+    .btn-secondary { background: var(--surface); color: var(--ink); border-color: var(--border); }
+    .btn-secondary:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .btn-sm { padding: 5px 10px; font-size: 13px; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    /* Workspace Layout */
+    .workspace {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (min-width: 1024px) {
+      .workspace {
+        grid-template-columns: 450px 1fr;
+      }
+    }
+
+    /* Form Panel */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .panel-section {
+      padding: 16px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+    .panel-section:last-child { border-bottom: none; }
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--brand);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    /* Font Upload Box */
+    .font-box {
+      border: 1.5px dashed #94a3b8;
+      border-radius: 8px;
+      padding: 12px;
+      background: #f8fafc;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .font-box.dragover {
+      border-color: var(--brand);
+      background: #eff6ff;
+    }
+    .font-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+    .font-status.attached {
+      background: var(--accent-soft);
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .font-list {
+      margin: 8px 0 0;
+      padding: 0;
+      list-style: none;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .font-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 2px 0;
+    }
+
+    /* Form Controls */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .form-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .form-grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1.4fr 1fr;
+      gap: 8px;
+    }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 4px;
+    }
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      font-family: var(--ui-font);
+      font-size: 14px;
+      padding: 7px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--ink);
+    }
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.14);
+    }
+    .field-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .computed-summary {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 13px;
+      display: grid;
+      gap: 4px;
+    }
+    .computed-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .computed-row.total {
+      border-top: 1px solid var(--border);
+      padding-top: 6px;
+      margin-top: 2px;
+      font-weight: 700;
+      color: var(--brand);
+      font-size: 14px;
+    }
+
+    details.collapsible summary {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--brand);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details.collapsible summary::-webkit-details-marker { display: none; }
+    details.collapsible summary::after {
+      content: "▾";
+      font-size: 13px;
+      color: var(--muted);
+    }
+    details.collapsible[open] summary::after {
+      content: "▴";
+    }
+    details.collapsible .details-body {
+      margin-top: 12px;
+    }
+
+    .status-banner {
+      display: none;
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: #78350f;
+    }
+    .status-banner.show { display: block; }
+
+    /* Saved Records */
+    .saved-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .saved-list {
+      margin: 10px 0 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 6px;
+    }
+    .saved-empty {
+      font-size: 13px;
+      color: var(--muted);
+      padding: 10px 12px;
+      background: #f8fafc;
+      border: 1px dashed var(--border);
+      border-radius: 8px;
+      text-align: center;
+    }
+    .saved-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .saved-item:hover {
+      border-color: #94a3b8;
+      background: #f1f5f9;
+    }
+    .saved-item.active {
+      border-color: var(--brand);
+      background: #eff6ff;
+    }
+    .saved-item-main {
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+      background: none;
+      border: none;
+      padding: 2px 0;
+      font-family: var(--ui-font);
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .saved-item-sub {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .saved-item-del {
+      font-family: var(--ui-font);
+      font-size: 12px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid #fecaca;
+      background: #fff1f2;
+      color: #b91c1c;
+      cursor: pointer;
+    }
+    .saved-item-del:hover {
+      background: #ffe4e6;
+    }
+
+    /* Multi-date Thai Calendar Popover */
+    .date-picker-wrap {
+      position: relative;
+    }
+    .cal-input-row {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+    .cal-input-row input {
+      flex: 1;
+      cursor: pointer;
+    }
+    .cal-toggle-btn {
+      padding: 0 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #f8fafc;
+      color: var(--brand);
+      cursor: pointer;
+      font-size: 15px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cal-toggle-btn:hover {
+      background: #eff6ff;
+      border-color: var(--brand);
+    }
+    .cal-popover {
+      display: none;
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: calc(100% + 6px);
+      z-index: 50;
+      background: var(--surface);
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+      padding: 12px;
+    }
+    .cal-popover.open {
+      display: block;
+    }
+    .cal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .cal-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--brand);
+    }
+    .cal-nav-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--ink);
+      cursor: pointer;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .cal-nav-btn:hover {
+      background: #e2e8f0;
+    }
+    .cal-weekdays,
+    .cal-days {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      text-align: center;
+    }
+    .cal-weekdays span {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+    .cal-day {
+      height: 32px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: #ffffff;
+      color: var(--ink);
+      font-family: var(--ui-font);
+      font-size: 13px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.1s, border-color 0.1s;
+    }
+    .cal-day:hover {
+      background: #eff6ff;
+      border-color: #93c5fd;
+    }
+    .cal-day.selected {
+      background: var(--brand);
+      color: #ffffff;
+      font-weight: 700;
+    }
+    .cal-day.selected:hover {
+      background: var(--brand-hover);
+    }
+    .cal-day.empty {
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .cal-footer {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    /* Preview Area */
+    .preview-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .preview-toolbar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      box-shadow: var(--shadow);
+    }
+    .page-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .page-tab {
+      font-family: var(--ui-font);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .page-tab.active {
+      background: var(--brand);
+      color: #ffffff;
+      border-color: var(--brand);
+    }
+
+    .pages-viewport {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      overflow-x: auto;
+      padding-bottom: 24px;
+    }
+
+    /* A4 Document Sheet */
+    .a4-page {
+      width: 210mm;
+      min-height: 297mm;
+      height: 297mm;
+      background: #ffffff;
+      color: #000000;
+      font-family: var(--doc-font);
+      font-size: 16pt;
+      line-height: 1.38;
+      padding: 18mm 20mm 18mm 25mm;
+      box-shadow: 0 4px 18px rgba(15, 23, 42, 0.12);
+      border: 1px solid #d1d5db;
+      position: relative;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .a4-page.hidden-tab {
+      display: none;
+    }
+
+    /* Thai Government Document Typography */
+    .doc-memo-header {
+      display: flex;
+      align-items: flex-end;
+      gap: 14px;
+      margin-bottom: 10px;
+    }
+    .garuda-img {
+      width: 1.5cm;
+      height: auto;
+      display: block;
+    }
+    .doc-memo-title {
+      flex: 1;
+      text-align: center;
+      font-size: 26pt;
+      font-weight: 700;
+      line-height: 1;
+      padding-right: 1.5cm;
+    }
+    .doc-row {
+      margin-bottom: 4px;
+    }
+    .doc-split {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .doc-indent {
+      text-indent: 2.5cm;
+      text-align: justify;
+      margin-top: 6px;
+      margin-bottom: 6px;
+    }
+    .doc-label-bold {
+      font-weight: 700;
+    }
+    .memo-amounts-table {
+      width: 78%;
+      margin: 6px auto 10px;
+      border-collapse: collapse;
+      font-size: 16pt;
+    }
+    .memo-amounts-table td {
+      padding: 1px 4px;
+      vertical-align: bottom;
+    }
+    .memo-amounts-table td.amt-val {
+      text-align: right;
+      width: 150px;
+      border-bottom: 1px dotted #333;
+    }
+    .memo-amounts-table td.amt-unit {
+      width: 45px;
+      padding-left: 8px;
+    }
+    .sig-block {
+      margin-top: 18px;
+      margin-left: 42%;
+      text-align: center;
+      line-height: 1.35;
+    }
+    .sig-line-wrap {
+      display: inline-block;
+      position: relative;
+      white-space: nowrap;
+    }
+    .sig-role-suffix {
+      position: absolute;
+      left: 100%;
+      top: 0;
+      padding-left: 4px;
+      white-space: nowrap;
+    }
+    .sig-block-left {
+      margin-top: 14px;
+      text-align: left;
+    }
+
+    /* Page 2: Receipt */
+    .bk-top-right {
+      text-align: right;
+      font-weight: 700;
+      font-size: 16pt;
+      margin-bottom: 4px;
+    }
+    .doc-center-title {
+      text-align: center;
+      font-size: 20pt;
+      font-weight: 700;
+      margin: 4px 0 10px;
+    }
+    .receipt-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0 8px;
+      font-size: 16pt;
+    }
+    .receipt-table th,
+    .receipt-table td {
+      border: 1px solid #000;
+      padding: 6px 10px;
+      vertical-align: top;
+    }
+    .receipt-table td.no-box {
+      border-left: none;
+      border-bottom: none;
+    }
+    .receipt-table th {
+      text-align: center;
+      font-weight: 700;
+    }
+    .receipt-table td.num {
+      text-align: right;
+      width: 110px;
+      white-space: nowrap;
+    }
+    .receipt-table td.satang {
+      text-align: center;
+      width: 48px;
+    }
+    .receipt-place-date {
+      margin-left: 52%;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+    .receipt-bottom-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 15.5pt;
+    }
+    .receipt-bottom-table td {
+      border: none;
+      padding: 10px 12px;
+      vertical-align: top;
+      width: 50%;
+    }
+    .fund-options-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      column-gap: 10px;
+      align-items: start;
+    }
+    .fund-options-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Page 3: BK 28 */
+    .bk28-top-left {
+      text-align: right;
+      font-size: 16pt;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+    .nowrap {
+      white-space: nowrap;
+      display: inline-block;
+    }
+    .bk28-title {
+      text-align: center;
+      font-size: 18pt;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .bk28-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 15pt;
+    }
+    .bk28-table th,
+    .bk28-table td {
+      border: 1px solid #000;
+      padding: 6px 8px;
+      vertical-align: top;
+    }
+    .bk28-table th {
+      text-align: center;
+      font-weight: 700;
+    }
+    .bk28-table td.num {
+      text-align: right;
+      white-space: nowrap;
+    }
+    .bk28-table td.satang {
+      text-align: center;
+      width: 38px;
+    }
+
+    @media print {
+      @page { size: A4 portrait; margin: 0; }
+      body { background: #ffffff; }
+      .topbar, .panel, .preview-toolbar { display: none !important; }
+      .workspace { display: block; padding: 0; margin: 0; max-width: none; }
+      .pages-viewport { display: block; padding: 0; gap: 0; }
+      .a4-page {
+        display: block !important;
+        box-shadow: none;
+        border: none;
+        margin: 0;
+        page-break-after: always;
+      }
+      .a4-page:last-child { page-break-after: auto; }
+    }
+  </style>
+<style data-link-removed-style>a[data-link-removed],a[href*="zPythonSafez"]:not([onclick]){pointer-events:none!important;cursor:default!important;opacity:.6}</style></head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-block">
+        <h1>ระบบกรอกเอกสารอาหารกลางวัน</h1>
+        <p id="topbar-subtitle">ค่าจ้างแม่ครัว: บันทึกข้อความ • ใบสำคัญรับเงิน (บค.) • แบบ บก.28</p>
+      </div>
+      <div class="topbar-actions">
+        <span id="cook-presets" class="preset-bar">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-preset-oct">ตัวอย่าง ต.ค. 69 (2,700.-)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-preset-nov">ตัวอย่าง พ.ย. 69 (6,300.-)</button>
+        </span>
+        <span id="material-presets" class="preset-bar mode-hidden">
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-mat-preset-oct">ตัวอย่าง ต.ค. 69 (17,469.-)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-mat-preset-nov">ตัวอย่าง พ.ย. 69 (40,761.-)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-mat-preset-dec">ตัวอย่าง ธ.ค. 69 (34,938.-)</button>
+        </span>
+        <button type="button" class="btn btn-primary" id="btn-export-docx">บันทึกเป็น DOCX</button>
+        <button type="button" class="btn btn-accent" id="btn-export-pdf">บันทึกเป็น PDF</button>
+      </div>
+    </div>
+    <nav class="doc-mode-bar" aria-label="เลือกประเภทเอกสาร">
+      <div class="doc-mode-inner">
+        <button type="button" class="doc-mode-tab active" id="mode-tab-cook" data-mode="cook">1. ใบสำคัญรับเงินค่าจ้างแม่ครัว (3 หน้า)</button>
+        <button type="button" class="doc-mode-tab" id="mode-tab-material" data-mode="material">2. ใบสำคัญรับเงินค่าวัตถุดิบอาหาร (1 หน้า)</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Form & Font Attachment -->
+    <aside class="panel" aria-label="ฟอร์มกรอกข้อมูลเอกสาร">
+      <!-- Font Attachment Section -->
+      <section class="panel-section">
+        <div class="section-title">
+          <span>1. ระบบแนบฟอนต์ (TH Sarabun New)</span>
+          <span id="font-status-pill" class="font-status">ใช้ฟอนต์ระบบ / Sarabun</span>
+        </div>
+        <div class="font-box" id="font-dropzone">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <span style="font-size:13px; color:#334155;">แนบไฟล์ฟอนต์ <strong>.ttf / .otf</strong> (เช่น THSarabunNew.ttf, Bold) เพื่อฝังลงในเอกสาร</span>
+            <div style="display:flex; gap:6px;">
+              <label for="font-file-input" class="btn btn-secondary btn-sm">เลือกไฟล์ฟอนต์</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-clear-fonts" style="display:none;">ล้างฟอนต์</button>
+            </div>
+          </div>
+          <input type="file" id="font-file-input" accept=".ttf,.otf" multiple style="display:none;">
+          <ul class="font-list" id="font-file-list"></ul>
+        </div>
+        <div id="export-status" class="status-banner"></div>
+      </section>
+
+      <div id="cook-form-sections">
+      <!-- Frequently Changed Details -->
+      <section class="panel-section">
+        <div class="section-title">
+          <span>2. รายละเอียดประจำงวด (เปลี่ยนแปลงบ่อย)</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="f-memo-no">ที่ (บันทึกข้อความ)</label>
+              <input type="text" id="f-memo-no" value="10/2570">
+            </div>
+            <div class="field">
+              <label for="f-bk-no">เลขที่ บค. (ใบสำคัญรับเงิน)</label>
+              <input type="text" id="f-bk-no" value="1/2570">
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="field">
+              <label for="f-day">วันที่</label>
+              <input type="text" id="f-day" value="9">
+            </div>
+            <div class="field">
+              <label for="f-month">เดือน</label>
+              <select id="f-month">
+                <option value="มกราคม">มกราคม</option>
+                <option value="กุมภาพันธ์">กุมภาพันธ์</option>
+                <option value="มีนาคม">มีนาคม</option>
+                <option value="เมษายน">เมษายน</option>
+                <option value="พฤษภาคม">พฤษภาคม</option>
+                <option value="มิถุนายน">มิถุนายน</option>
+                <option value="กรกฎาคม">กรกฎาคม</option>
+                <option value="สิงหาคม">สิงหาคม</option>
+                <option value="กันยายน">กันยายน</option>
+                <option value="ตุลาคม" selected>ตุลาคม</option>
+                <option value="พฤศจิกายน">พฤศจิกายน</option>
+                <option value="ธันวาคม">ธันวาคม</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="f-year">พ.ศ.</label>
+              <input type="text" id="f-year" value="2569">
+            </div>
+          </div>
+
+          <div class="field date-picker-wrap" id="work-dates-wrap">
+            <label for="f-work-dates">ระหว่างวันที่ปฏิบัติงาน</label>
+            <div class="cal-input-row">
+              <input type="text" id="f-work-dates" value="28-30 ก.ย., 1-2, 5-6, 8-9 ต.ค. 2569">
+              <button type="button" class="cal-toggle-btn" id="btn-toggle-cal" title="เลือกวันที่จากปฏิทิน" aria-label="เปิดปฏิทินเลือกวัน">📅</button>
+            </div>
+            <div class="cal-popover" id="work-cal-popover" role="dialog" aria-label="ปฏิทินเลือกวันปฏิบัติงาน">
+              <div class="cal-header">
+                <button type="button" class="cal-nav-btn" id="cal-prev-month" aria-label="เดือนก่อนหน้า">‹</button>
+                <span class="cal-title" id="cal-month-title">ตุลาคม 2569</span>
+                <button type="button" class="cal-nav-btn" id="cal-next-month" aria-label="เดือนถัดไป">›</button>
+              </div>
+              <div class="cal-weekdays">
+                <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
+              </div>
+              <div class="cal-days" id="cal-days-grid"></div>
+              <div class="cal-footer">
+                <span id="cal-selected-count">เลือกแล้ว 9 วัน</span>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="cal-clear-btn">ล้าง</button>
+                  <button type="button" class="btn btn-primary btn-sm" id="cal-done-btn">ตกลง</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="f-days-count">จำนวนวัน (วัน)</label>
+              <input type="number" id="f-days-count" min="1" step="1" value="9">
+            </div>
+            <div class="field">
+              <label for="f-daily-rate">อัตราค่าจ้างต่อวัน (บาท)</label>
+              <input type="number" id="f-daily-rate" min="0" step="1" value="300">
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="field">
+              <label for="f-vat">ภาษีมูลค่าเพิ่ม</label>
+              <input type="number" id="f-vat" min="0" step="0.01" value="0">
+            </div>
+            <div class="field">
+              <label for="f-wht-rate">หัก ณ ที่จ่าย (%)</label>
+              <input type="number" id="f-wht-rate" min="0" max="100" step="0.5" value="1">
+            </div>
+            <div class="field">
+              <label for="f-fine">ค่าปรับ (บาท)</label>
+              <input type="number" id="f-fine" min="0" step="0.01" value="0">
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="f-fund-source">แหล่งเงินที่ใช้จ่าย (ใบสำคัญรับเงิน)</label>
+            <select id="f-fund-source">
+              <option value="none" selected>ไม่ระบุ (เว้นว่างให้ติ๊กเอง)</option>
+              <option value="advance">เงินทดรองราชการ</option>
+              <option value="loan">เงินยืมราชการ</option>
+              <option value="personal">เงินส่วนตัว</option>
+            </select>
+          </div>
+
+          <div class="computed-summary" id="computed-summary">
+            <div class="computed-row"><span>จำนวนเงินขอเบิก:</span><strong id="sum-gross">2,700.00 บาท</strong></div>
+            <div class="computed-row"><span>หัก ภาษี ณ ที่จ่าย:</span><span id="sum-wht">27.00 บาท</span></div>
+            <div class="computed-row total"><span>คงเหลือจ่ายจริง:</span><span id="sum-net">2,673.00 บาท</span></div>
+          </div>
+
+          <div class="saved-actions">
+            <button type="button" class="btn btn-primary btn-sm" id="btn-save-record">บันทึกข้อมูลที่กรอก</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-save-new-record" style="display:none;">บันทึกเป็นรายการใหม่</button>
+          </div>
+          <ul class="saved-list" id="saved-records-list" aria-label="รายการที่บันทึกไว้"></ul>
+        </div>
+      </section>
+
+      <!-- Base Info (Collapsible) -->
+      <section class="panel-section">
+        <details class="collapsible">
+          <summary>3. ข้อมูลส่วนราชการและสัญญาจ้าง</summary>
+          <div class="details-body form-grid">
+            <div class="field">
+              <label for="f-school">ส่วนราชการ / โรงเรียน</label>
+              <input type="text" id="f-school" value="โรงเรียนวัดดอนโพธิ์ทอง">
+            </div>
+            <div class="field">
+              <label for="f-area-office">สำนักงานเขตพื้นที่ฯ</label>
+              <input type="text" id="f-area-office" value="สำนักงานเขตพื้นที่การศึกษาประถมศึกษาสุพรรณบุรี เขต 1">
+            </div>
+            <div class="field">
+              <label for="f-school-taxid">เลขประจำตัวผู้เสียภาษีส่วนราชการ (13 หลัก)</label>
+              <input type="text" id="f-school-taxid" value="0 9940 02458 84 1">
+            </div>
+            <div class="field">
+              <label for="f-school-addr">ที่อยู่ส่วนราชการ</label>
+              <input type="text" id="f-school-addr" value="250 หมู่ที่ 1 ตำบลดอนโพธิ์ทอง อำเภอเมืองสุพรรณบุรี จังหวัดสุพรรณบุรี">
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="f-contract-no">บันทึกตกลงจ้าง เลขที่</label>
+                <input type="text" id="f-contract-no" value="20/2569">
+              </div>
+              <div class="field">
+                <label for="f-contract-date">ลงวันที่</label>
+                <input type="text" id="f-contract-date" value="18 พฤษภาคม 2569">
+              </div>
+            </div>
+            <div class="field">
+              <label for="f-subject">เรื่อง</label>
+              <input type="text" id="f-subject" value="ขออนุมัติเบิกจ่ายเงินอุดหนุนอาหารกลางวันจาก อบต.">
+            </div>
+            <div class="field">
+              <label for="f-to">เรียน</label>
+              <input type="text" id="f-to" value="ผู้อำนวยการโรงเรียนวัดอุทุมพราราม รักษาการในตำแหน่งผู้อำนวยการโรงเรียนวัดดอนโพธิ์ทอง">
+            </div>
+          </div>
+        </details>
+      </section>
+
+      <section class="panel-section">
+        <details class="collapsible">
+          <summary>4. ข้อมูลผู้รับจ้าง และผู้ลงนาม</summary>
+          <div class="details-body form-grid">
+            <div class="field">
+              <label for="f-payee-name">ชื่อผู้รับจ้าง / ผู้รับเงิน</label>
+              <input type="text" id="f-payee-name" value="นางแตงอ่อน โมกขศักดิ์">
+            </div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="f-payee-cid">เลขประจำตัวประชาชน</label>
+                <input type="text" id="f-payee-cid" value="3720100263168">
+              </div>
+              <div class="field">
+                <label for="f-payee-taxid">เลขผู้เสียภาษี (13 หลัก)</label>
+                <input type="text" id="f-payee-taxid" value="-">
+              </div>
+            </div>
+            <div class="field">
+              <label for="f-payee-addr">ที่อยู่ผู้รับเงิน</label>
+              <input type="text" id="f-payee-addr" value="124/1 หมู่ 1 ตำบลดอนโพธิ์ทอง อำเภอเมือง จังหวัดสุพรรณบุรี">
+            </div>
+            <div class="field">
+              <label for="f-finance-name">เจ้าหน้าที่การเงิน</label>
+              <input type="text" id="f-finance-name" value="นางสาวจามจุรี เกตุมี">
+            </div>
+            <div class="field">
+              <label for="f-director-name">ผู้อำนวยการ / ผู้อนุมัติ</label>
+              <input type="text" id="f-director-name" value="นางพรณภัสส์ อินรอดวงศ์">
+            </div>
+            <div class="field">
+              <label for="f-director-pos1">ตำแหน่งบรรทัดที่ 1</label>
+              <input type="text" id="f-director-pos1" value="ผู้อำนวยการโรงเรียนวัดอุทุมพราราม">
+            </div>
+            <div class="field">
+              <label for="f-director-pos2">ตำแหน่งบรรทัดที่ 2</label>
+              <input type="text" id="f-director-pos2" value="รักษาการในตำแหน่งผู้อำนวยการโรงเรียนวัดดอนโพธิ์ทอง">
+            </div>
+          </div>
+        </details>
+      </section>
+      </div>
+
+      <!-- Material Receipt Form Sections (Separate from Cook Wage) -->
+      <div id="material-form-sections" class="mode-hidden">
+        <section class="panel-section">
+          <div class="section-title">
+            <span>2. รายละเอียดประจำงวด (ค่าวัตถุดิบอาหาร)</span>
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="m-bk-no">เลขที่ บค. (ใบสำคัญรับเงิน)</label>
+              <input type="text" id="m-bk-no" value="2/2570">
+            </div>
+
+            <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600; color:var(--brand); cursor:pointer; background:#eff6ff; border:1px solid #bfdbfe; padding:8px 10px; border-radius:6px;">
+              <input type="checkbox" id="m-same-dates-as-cook" checked style="width:16px; height:16px; margin:0; cursor:pointer;">
+              <span>ใช้วันที่เบิกและวันที่ปฏิบัติงานเหมือนกับแม่ครัว</span>
+            </label>
+
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="m-day">วันที่</label>
+                <input type="text" id="m-day" value="9">
+              </div>
+              <div class="field">
+                <label for="m-month">เดือน</label>
+                <select id="m-month">
+                  <option value="มกราคม">มกราคม</option>
+                  <option value="กุมภาพันธ์">กุมภาพันธ์</option>
+                  <option value="มีนาคม">มีนาคม</option>
+                  <option value="เมษายน">เมษายน</option>
+                  <option value="พฤษภาคม">พฤษภาคม</option>
+                  <option value="มิถุนายน">มิถุนายน</option>
+                  <option value="กรกฎาคม">กรกฎาคม</option>
+                  <option value="สิงหาคม">สิงหาคม</option>
+                  <option value="กันยายน">กันยายน</option>
+                  <option value="ตุลาคม" selected>ตุลาคม</option>
+                  <option value="พฤศจิกายน">พฤศจิกายน</option>
+                  <option value="ธันวาคม">ธันวาคม</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="m-year">พ.ศ.</label>
+                <input type="text" id="m-year" value="2569">
+              </div>
+            </div>
+
+            <div class="field date-picker-wrap" id="mat-work-dates-wrap">
+              <label for="m-work-dates">ระหว่างวันที่ซื้อวัตถุดิบ / ประกอบอาหาร</label>
+              <div class="cal-input-row">
+                <input type="text" id="m-work-dates" value="28-30 ก.ย., 1-2, 5-6, 8-9 ต.ค. 2569">
+                <button type="button" class="cal-toggle-btn" id="btn-mat-toggle-cal" title="เลือกวันที่จากปฏิทิน" aria-label="เปิดปฏิทินเลือกวัน">📅</button>
+              </div>
+              <div class="cal-popover" id="mat-work-cal-popover" role="dialog" aria-label="ปฏิทินเลือกวันค่าวัตถุดิบ">
+                <div class="cal-header">
+                  <button type="button" class="cal-nav-btn" id="mat-cal-prev-month" aria-label="เดือนก่อนหน้า">‹</button>
+                  <span class="cal-title" id="mat-cal-month-title">ตุลาคม 2569</span>
+                  <button type="button" class="cal-nav-btn" id="mat-cal-next-month" aria-label="เดือนถัดไป">›</button>
+                </div>
+                <div class="cal-weekdays">
+                  <span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span>
+                </div>
+                <div class="cal-days" id="mat-cal-days-grid"></div>
+                <div class="cal-footer">
+                  <span id="mat-cal-selected-count">เลือกแล้ว 9 วัน</span>
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" class="btn btn-secondary btn-sm" id="mat-cal-clear-btn">ล้าง</button>
+                    <button type="button" class="btn btn-primary btn-sm" id="mat-cal-done-btn">ตกลง</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="m-days-count">จำนวนวัน (วัน)</label>
+                <input type="number" id="m-days-count" min="1" step="1" value="9">
+              </div>
+              <div class="field">
+                <label for="m-daily-rate">อัตราต่อวัน (บาท)</label>
+                <input type="number" id="m-daily-rate" min="0" step="1" value="1941">
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="m-amount">จำนวนเงินรวม (บาท) <span style="font-weight:400; color:var(--muted);">(คำนวณอัตโนมัติหรือกรอกเอง)</span></label>
+              <input type="number" id="m-amount" min="0" step="1" value="17469">
+            </div>
+
+            <div class="field">
+              <label for="m-fund-source">แหล่งเงินที่ใช้จ่าย (ใบสำคัญรับเงิน)</label>
+              <select id="m-fund-source">
+                <option value="none" selected>ไม่ระบุ (เว้นว่างให้ติ๊กเอง)</option>
+                <option value="advance">เงินทดรองราชการ</option>
+                <option value="loan">เงินยืมราชการ</option>
+                <option value="personal">เงินส่วนตัว</option>
+              </select>
+            </div>
+
+            <div class="computed-summary">
+              <div class="computed-row total"><span>รวมเป็นเงินทั้งสิ้น:</span><span id="m-sum-total">17,469.00 บาท</span></div>
+              <div class="computed-row"><span>ตัวอักษร:</span><span id="m-sum-text">หนึ่งหมื่นเจ็ดพันสี่ร้อยหกสิบเก้าบาทถ้วน</span></div>
+            </div>
+
+            <div class="saved-actions">
+              <button type="button" class="btn btn-primary btn-sm" id="btn-mat-save-record">บันทึกข้อมูลที่กรอก</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-mat-save-new-record" style="display:none;">บันทึกเป็นรายการใหม่</button>
+            </div>
+            <ul class="saved-list" id="mat-saved-records-list" aria-label="รายการค่าวัตถุดิบที่บันทึกไว้"></ul>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <details class="collapsible">
+            <summary>3. ข้อมูลส่วนราชการ ผู้รับเงิน และผู้จ่ายเงิน</summary>
+            <div class="details-body form-grid">
+              <div class="field">
+                <label for="m-school">ส่วนราชการ / โรงเรียน</label>
+                <input type="text" id="m-school" value="โรงเรียนวัดดอนโพธิ์ทอง">
+              </div>
+              <div class="field">
+                <label for="m-area-office">สำนักงานเขตพื้นที่ฯ</label>
+                <input type="text" id="m-area-office" value="สำนักงานเขตพื้นที่การศึกษาประถมศึกษาสุพรรณบุรี เขต 1">
+              </div>
+              <div class="field">
+                <label for="m-payee-name">ชื่อผู้รับเงิน</label>
+                <input type="text" id="m-payee-name" value="นางอรวรรณ ผิวลออ">
+              </div>
+              <div class="field">
+                <label for="m-payee-addr">ที่อยู่ผู้รับเงิน</label>
+                <input type="text" id="m-payee-addr" value="183 หมู่ 5 ตำบลพิหารแดง อำเภอเมือง จังหวัดสุพรรณบุรี">
+              </div>
+              <div class="field">
+                <label for="m-finance-name">ผู้จ่ายเงิน</label>
+                <input type="text" id="m-finance-name" value="นางสาวจามจุรี เกตุมี">
+              </div>
+            </div>
+          </details>
+        </section>
+      </div>
+    </aside>
+
+    <!-- Right Column: Live A4 Preview -->
+    <section class="preview-shell" aria-label="ตัวอย่างเอกสารก่อนพิมพ์">
+      <div class="preview-toolbar">
+        <div class="page-tabs" id="cook-page-tabs" role="tablist">
+          <button type="button" class="page-tab active" data-tab="all">แสดงทั้งหมด (3 หน้า)</button>
+          <button type="button" class="page-tab" data-tab="p1">1. บันทึกข้อความ</button>
+          <button type="button" class="page-tab" data-tab="p2">2. ใบสำคัญรับเงิน</button>
+          <button type="button" class="page-tab" data-tab="p3">3. แบบ บก.28</button>
+        </div>
+        <div class="page-tabs mode-hidden" id="material-page-tabs">
+          <button type="button" class="page-tab active">ใบสำคัญรับเงินค่าวัตถุดิบอาหาร (1 หน้า)</button>
+        </div>
+        <span style="font-size:13px; color:var(--muted);">ขนาดกระดาษ A4 • ฟอนต์ TH Sarabun New</span>
+      </div>
+
+      <div class="pages-viewport" id="pages-viewport">
+        <!-- PAGE 1: บันทึกข้อความ -->
+        <article class="a4-page" id="page-1" data-page="p1">
+          <div class="doc-memo-header">
+            <img id="garuda-img" class="garuda-img" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIgAAACaCAYAAABypADCAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAgY0hSTQAAeiYAAICEAAD6AAAAgOgAAHUwAADqYAAAOpgAABdwnLpRPAAAAAlwSFlzAAAh1QAAIdUBBJy0nQAATFJJREFUeF7t3QWUfVUVBnARFTFRUbGREFtAsRUVRSQUbExEMLBR7AYFLBAMDGwEu7AbBaVsMbADA7C7jvzOWt+s+7/zYl7cN2+GeWvNmpn37rv33L2//e1v73PuveuV814XWHutWaCfBQBk7bVmgX4WuMCaadYsMMgCawA5H+HjzDPPLN/+9rfLX//61yWf9ZIAYoennXZaOeigg8p73vOeJe98bcP5scD//ve/cvTRR5fNN9+83POe9ywf//jHy9/+9rehAxwKEKh73OMeV653veuVS1ziEuVtb3vb0J2ubTCfFvjlL39ZNttss3KrW92q7LTTTuUZz3hGOfvsswcOti9AIO6b3/xm3dFTn/rU8tznPrdc5zrXKb/4xS/m8+zXRjXUAv/5z3/Kwx/+8PLSl760fPWrXy13u9vdyqMe9aiBTNIXIN/61rfK3e9+93LEEUeU3//+95WeHv/4xw8dxNoG820BGeApT3lK+ec//1nOOOOMcq973au86lWvKgih16snQP785z+XfffdtxxyyCHlxz/+cQUI1H3kIx+Z77NfG91QC3zlK18pd73rXcuJJ55YPvShDxX/3/nOdy4IYUkAgaS3v/3t5S53uUv57ne/W0Hy5S9/uTz5yU8un/vc54YOYG2D+bbAT37yk7LbbruV17zmNeWBD3xgOeecc8qTnvSk8tCHPrT84x//WDT4RQzypz/9qey9997l9a9/fdUbj3nMY8qXvvSl+t4pp5wy32e/NrqhFlC5AINqdI899ii/+tWvKovc6U53qn+3X4sAopy93/3uVyjen/70p+V5z3te+c53vlMB0o+Gho5qbYO5sUAA8uEPf7gCBKMghV133bV88pOfHA6QN7/5zRUgf/nLXyqDPP/5z69i5kEPelBtsqy9VrYF/v73v9dK5mMf+1itYn70ox+Vf/3rX+WRj3xkec5znrNIrK7DIPTHs5/97PLgBz+4lj6/+c1vyrOe9awKjPvf//6rGiDOXVS97GUvW1IDaaXCRODTHs5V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" alt="ตราครุฑ">
+            <div class="doc-memo-title">บันทึกข้อความ</div>
+          </div>
+
+          <div class="doc-row"><span class="doc-label-bold">ส่วนราชการ</span> &nbsp; <span data-bind="school"></span></div>
+          <div class="doc-row doc-split">
+            <div><span class="doc-label-bold">ที่</span> &nbsp; <span data-bind="memoNo"></span></div>
+            <div style="min-width: 52%;"><span class="doc-label-bold">วันที่</span> &nbsp; <span data-bind="dateFull"></span></div>
+          </div>
+          <div class="doc-row" style="border-bottom:1px solid #000; padding-bottom:4px; margin-bottom:6px;">
+            <span class="doc-label-bold">เรื่อง</span> &nbsp; <span data-bind="subject"></span>
+          </div>
+          <div class="doc-row" style="margin-bottom:8px;">
+            <span class="doc-label-bold">เรียน</span> &nbsp; <span data-bind="to"></span>
+          </div>
+
+          <div class="doc-indent">
+            ตามที่โรงเรียนได้จัดจ้างบุคคลประกอบอาหารกลางวัน จำนวน 1 ราย จากผู้รับจ้าง จำนวน <span data-bind="grossInt"></span> บาท (<span data-bind="grossText"></span>) ตามบันทึกตกลงจ้าง เลขที่ <span data-bind="contractNo"></span> ลงวันที่ <span data-bind="contractDate"></span> (จากเงินอุดหนุนอาหารกลางวันรับจาก อบต.) นั้น
+          </div>
+
+          <div class="doc-indent">
+            บัดนี้ผู้รับจ้างได้ส่งมอบอาหาร (ตามรายการอาหาร) ถูกต้องครบถ้วนแล้วและกรรมการได้ตรวจสอบเรียบร้อย ครบถ้วนถูกต้องแล้ว ตามระเบียบสำนักนายกรัฐมนตรีว่าด้วยการจัดซื้อจัดจ้างและบริหารพัสดุภาครัฐ พ.ศ.2560 ตามข้อ 175
+          </div>
+
+          <div class="doc-indent">
+            เห็นควรเบิกจ่ายเงินให้แก่ ผู้รับจ้างตามบันทึกข้อตกลงจ้าง โดยมีรายละเอียด ดังนี้
+          </div>
+
+          <table class="memo-amounts-table">
+            <tr>
+              <td>จำนวนเงินขอเบิก</td>
+              <td class="amt-val" data-bind="grossFmt"></td>
+              <td class="amt-unit">บาท</td>
+            </tr>
+            <tr>
+              <td>ภาษีมูลค่าเพิ่ม</td>
+              <td class="amt-val" data-bind="vatFmt"></td>
+              <td class="amt-unit">บาท</td>
+            </tr>
+            <tr>
+              <td>มูลค่าสินค้า</td>
+              <td class="amt-val" data-bind="goodsFmt"></td>
+              <td class="amt-unit">บาท</td>
+            </tr>
+            <tr>
+              <td>หัก ภาษี ณ ที่จ่าย</td>
+              <td class="amt-val" data-bind="whtFmt"></td>
+              <td class="amt-unit">บาท</td>
+            </tr>
+            <tr>
+              <td>ค่าปรับ</td>
+              <td class="amt-val" data-bind="fineFmt"></td>
+              <td class="amt-unit">บาท</td>
+            </tr>
+            <tr>
+              <td>คงเหลือจ่ายจริง</td>
+              <td class="amt-val" data-bind="netFmt"></td>
+              <td class="amt-unit">บาท</td>
+            </tr>
+          </table>
+
+          <div class="doc-indent">
+            จึงเรียนมาเพื่อโปรดอนุมัติเบิกจ่ายเงินอุดหนุนอาหารกลางวันรับจาก อบต. ให้แก่ผู้รับจ้าง จำนวน <span data-bind="grossInt"></span> บาท (<span data-bind="grossText"></span>)
+          </div>
+
+          <div class="sig-block">
+            <div><span class="sig-line-wrap">(ลงชื่อ)....................................................<span class="sig-role-suffix">เจ้าหน้าที่การเงิน</span></span></div>
+            <div>(<span data-bind="financeName"></span>)</div>
+            <div>วันที่ &nbsp; <span data-bind="dateShort"></span></div>
+          </div>
+
+          <div class="sig-block-left" style="margin-top:18px;">
+            <div style="font-weight:700; margin-left: 18%;">- อนุมัติ</div>
+            <div class="sig-block" style="margin-top:14px;">
+              <div><span class="sig-line-wrap">(ลงชื่อ)....................................................</span></div>
+              <div>(<span data-bind="directorName"></span>)</div>
+              <div data-bind="directorPos1"></div>
+              <div data-bind="directorPos2"></div>
+              <div>วันที่ &nbsp; <span data-bind="dateShort"></span></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- PAGE 2: ใบสำคัญรับเงิน -->
+        <article class="a4-page" id="page-2" data-page="p2">
+          <div class="bk-top-right">บค. &nbsp;&nbsp; <span data-bind="bkNo"></span></div>
+          <div class="doc-center-title">ใบสำคัญรับเงิน</div>
+
+          <div class="receipt-place-date">
+            <div>เขียนที่ &nbsp;&nbsp; <span data-bind="school"></span></div>
+            <div>วันที่ &nbsp;&nbsp;&nbsp;&nbsp; <span data-bind="dateShort"></span></div>
+          </div>
+
+          <div class="doc-indent" style="text-indent: 1.5cm;">
+            ข้าพเจ้า <span data-bind="payeeName"></span> อยู่บ้านเลขที่ <span data-bind="payeeAddr"></span> ได้รับเงินจาก <span data-bind="school"></span> <span data-bind="areaOffice"></span> ดังรายการต่อไปนี้
+          </div>
+
+          <table class="receipt-table">
+            <thead>
+              <tr>
+                <th>รายการ</th>
+                <th colspan="2">จำนวนเงิน</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="height: 180px;">
+                  <div style="text-indent: 1cm;">
+                    ได้รับเงินค่าแรงประกอบอาหารโครงการอาหารกลางวันของนักเรียน<span data-bind="school"></span> ระหว่างวันที่ <span data-bind="workDates"></span> จำนวน <span data-bind="daysCount"></span> วัน
+                  </div>
+                  <div style="text-align:right; margin-top:48px;">เป็นเงิน</div>
+                </td>
+                <td class="num" style="vertical-align:bottom;" data-bind="grossInt"></td>
+                <td class="satang" style="vertical-align:bottom;">-</td>
+              </tr>
+              <tr>
+                <td class="no-box" style="text-align:right; font-weight:700;">รวมเงิน</td>
+                <td class="num" style="font-weight:700;" data-bind="grossInt"></td>
+                <td class="satang" style="font-weight:700;">-</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="text-align:center; margin: 10px 0 14px;">
+            จำนวนเงิน (ตัวอักษร) ....<span data-bind="grossText"></span>....
+          </div>
+
+          <table class="receipt-bottom-table">
+            <tr>
+              <td>
+                <div>ค่าใช้ตามใบสำคัญนี้ ข้าพเจ้าได้</div>
+                <div>จ่ายเป็นค่าใช้สอย</div>
+                <div class="fund-options-grid">
+                  <div>และได้ใช้เงิน</div>
+                  <div class="fund-options-list">
+                    <div>(<span data-bind="chkAdvance"></span>) เงินทดรองราชการ</div>
+                    <div>(<span data-bind="chkLoan"></span>) เงินยืมราชการ</div>
+                    <div>(<span data-bind="chkPersonal"></span>) เงินส่วนตัว</div>
+                  </div>
+                </div>
+              </td>
+              <td style="text-align:center;">
+                <div style="margin-top:8px;">ลงชื่อ........................................ผู้รับเงิน</div>
+                <div>(<span data-bind="payeeName"></span>)</div>
+                <div style="margin-top:16px;">ลงชื่อ........................................ผู้จ่ายเงิน</div>
+                <div>(<span data-bind="financeName"></span>)</div>
+                <div>เจ้าหน้าที่การเงิน</div>
+              </td>
+            </tr>
+          </table>
+        </article>
+
+        <!-- PAGE 3: แบบ บก.28 -->
+        <article class="a4-page" id="page-3" data-page="p3">
+          <div class="bk28-top-left">(แบบ บก.28)</div>
+          <div class="bk28-title">ใบรับรองการหักภาษี ณ ที่จ่าย</div>
+
+          <div class="doc-row">
+            ส่วนราชการ &nbsp; <span data-bind="school"></span> &nbsp;&nbsp; <span class="nowrap">เลขประจำตัวผู้เสียภาษีอากร (13 หลัก) &nbsp; <span data-bind="schoolTaxId"></span></span>
+          </div>
+          <div class="doc-row">
+            ที่อยู่ &nbsp; <span data-bind="schoolAddr"></span>
+          </div>
+          <div class="doc-row">
+            ขอรับรองว่าได้หักภาษี ณ ที่จ่าย ตามใบสั่งจ้าง / ใบกำกับภาษี / ใบเสร็จรับเงิน เล่มที่...........เลขที่ <span data-bind="contractNo"></span> <span class="nowrap">ลงวันที่ <span data-bind="contractDate"></span></span>
+          </div>
+          <div class="doc-row">
+            ชื่อผู้ถูกหัก &nbsp; <span data-bind="payeeName"></span> &nbsp; <span class="nowrap">เลขประจำตัวประชาชน <span data-bind="payeeCid"></span></span> &nbsp; <span class="nowrap">เลขประจำตัวผู้เสียภาษีอากร (13 หลัก) <span data-bind="payeeTaxId"></span></span>
+          </div>
+          <div class="doc-row">
+            ที่อยู่ &nbsp; เลขที่ <span data-bind="payeeAddr"></span>
+          </div>
+
+          <table class="bk28-table">
+            <thead>
+              <tr>
+                <th style="width:28%;">รายการ</th>
+                <th style="width:26%;">ประเภทเงินที่ได้จ่าย</th>
+                <th style="width:18%;">วัน เดือน ปี ที่จ่าย</th>
+                <th colspan="2">จำนวนเงินได้</th>
+                <th colspan="2">ภาษี</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="height:120px;">
+                  <div>- ภาษีเงินได้นิติบุคคล</div>
+                  <div>- ภาษีเงินได้บุคคลธรรมดา</div>
+                  <div>- ค่าปรับ</div>
+                </td>
+                <td>ค่าจ้างเหมาประกอบอาหารกลางวัน</td>
+                <td style="text-align:center;" data-bind="dateShort"></td>
+                <td class="num" data-bind="grossWhole"></td>
+                <td class="satang" data-bind="grossSatang"></td>
+                <td class="num" data-bind="whtWhole"></td>
+                <td class="satang" data-bind="whtSatang"></td>
+              </tr>
+              <tr>
+                <td colspan="3" style="text-align:center; font-weight:700;">
+                  (<span data-bind="whtText"></span>)
+                </td>
+                <td class="num" style="font-weight:700;" data-bind="grossWhole"></td>
+                <td class="satang" style="font-weight:700;" data-bind="grossSatang"></td>
+                <td class="num" style="font-weight:700;" data-bind="whtWhole"></td>
+                <td class="satang" style="font-weight:700;" data-bind="whtSatang"></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="sig-block" style="margin-top:36px;">
+            <div>ลงชื่อ........................................ผู้จ่ายเงิน</div>
+            <div>(<span data-bind="directorName"></span>)</div>
+            <div data-bind="directorPos1"></div>
+            <div data-bind="directorPos2"></div>
+          </div>
+        </article>
+
+        <!-- MATERIAL PAGE: ใบสำคัญรับเงินค่าวัตถุดิบอาหาร -->
+        <article class="a4-page mode-hidden" id="page-material" data-page="mat">
+          <div class="bk-top-right">บค. &nbsp;&nbsp; <span data-mat-bind="bkNo"></span></div>
+          <div class="doc-center-title">ใบสำคัญรับเงิน</div>
+
+          <div class="receipt-place-date">
+            <div>เขียนที่ &nbsp;&nbsp; <span data-mat-bind="school"></span></div>
+            <div>วันที่ &nbsp;&nbsp;&nbsp;&nbsp; <span data-mat-bind="dateFull"></span></div>
+          </div>
+
+          <div class="doc-indent" style="text-indent: 1.5cm;">
+            ข้าพเจ้า <span data-mat-bind="payeeName"></span> อยู่บ้านเลขที่ <span data-mat-bind="payeeAddr"></span> ได้รับเงินจาก <span data-mat-bind="school"></span> <span data-mat-bind="areaOffice"></span> ดังรายการต่อไปนี้
+          </div>
+
+          <table class="receipt-table">
+            <thead>
+              <tr>
+                <th>รายการ</th>
+                <th colspan="2">จำนวนเงิน</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="height: 180px;">
+                  <div style="text-indent: 1cm;">
+                    ได้รับค่าชดเชยเงินยืมเป็นใบรับใบสำคัญ ในการซื้อวัตถุดิบมาใช้ในการประกอบอาหารให้กับนักเรียน<span data-mat-bind="school"></span> ระหว่างวันที่ <span data-mat-bind="workDates"></span> จำนวน <span data-mat-bind="daysCount"></span> วัน
+                  </div>
+                  <div style="text-align:right; margin-top:48px;">เป็นเงิน</div>
+                </td>
+                <td class="num" style="vertical-align:bottom;" data-mat-bind="amountInt"></td>
+                <td class="satang" style="vertical-align:bottom;">-</td>
+              </tr>
+              <tr>
+                <td class="no-box" style="text-align:right; font-weight:700;">รวมเงิน</td>
+                <td class="num" style="font-weight:700;" data-mat-bind="amountInt"></td>
+                <td class="satang" style="font-weight:700;">-</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div style="text-align:center; margin: 10px 0 14px;">
+            จำนวนเงิน (ตัวอักษร) ....<span data-mat-bind="amountText"></span>....
+          </div>
+
+          <table class="receipt-bottom-table">
+            <tr>
+              <td>
+                <div>ค่าใช้ตามใบสำคัญนี้ ข้าพเจ้าได้</div>
+                <div>จ่ายเป็นค่าใช้สอย</div>
+                <div class="fund-options-grid">
+                  <div>และได้ใช้เงิน</div>
+                  <div class="fund-options-list">
+                    <div>(<span data-mat-bind="chkAdvance"></span>) เงินทดรองราชการ</div>
+                    <div>(<span data-mat-bind="chkLoan"></span>) เงินยืมราชการ</div>
+                    <div>(<span data-mat-bind="chkPersonal"></span>) เงินส่วนตัว</div>
+                  </div>
+                </div>
+              </td>
+              <td style="text-align:center;">
+                <div style="margin-top:8px;">ลงชื่อ........................................ผู้รับเงิน</div>
+                <div>(<span data-mat-bind="payeeName"></span>)</div>
+                <div style="margin-top:16px;">ลงชื่อ........................................ผู้จ่ายเงิน</div>
+                <div>(<span data-mat-bind="financeName"></span>)</div>
+              </td>
+            </tr>
+          </table>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (async function () {
+      // Load editable application data from data.json (keep both files in the same folder).
+      let APP_DATA;
+      try {
+        const response = await fetch('./data.json', { cache: 'no-cache' });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        APP_DATA = await response.json();
+      } catch (error) {
+        console.error('ไม่สามารถโหลด data.json ได้:', error);
+        document.body.insertAdjacentHTML('afterbegin', '<p style="padding:12px;background:#fee2e2;color:#991b1b;text-align:center">โหลด data.json ไม่สำเร็จ กรุณาตรวจสอบว่าอัปโหลด index.html และ data.json ไว้ในโฟลเดอร์เดียวกัน</p>');
+        return;
+      }
+      const $ = (id) => document.getElementById(id);
+
+      // State for attached fonts: array of { name, weight, style, buffer (Uint8Array) }
+      const attachedFonts = [];
+
+      // Thai Baht Text Converter
+      function numberToThaiBahtText(num) {
+        if (isNaN(num) || num === null) return "ศูนย์บาทถ้วน";
+        const fixed = Number(num).toFixed(2);
+        const [intPartStr, decPartStr] = fixed.split(".");
+        const readDigits = (str) => {
+          const digits = ["ศูนย์", "หนึ่ง", "สอง", "สาม", "สี่", "ห้า", "หก", "เจ็ด", "แปด", "เก้า"];
+          const units = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน", "ล้าน"];
+          let nStr = str.replace(/^0+/, "");
+          if (!nStr) return "";
+          let out = "";
+          const len = nStr.length;
+          for (let i = 0; i < len; i++) {
+            const d = parseInt(nStr[i], 10);
+            const pos = len - i - 1;
+            const unitIdx = pos % 6;
+            if (d !== 0) {
+              if (unitIdx === 0 && d === 1 && len > 1 && nStr[len - 2] !== "0") {
+                out += "เอ็ด";
+              } else if (unitIdx === 1 && d === 2) {
+                out += "ยี่";
+              } else if (unitIdx === 1 && d === 1) {
+                out += "";
+              } else {
+                out += digits[d];
+              }
+              out += units[unitIdx];
+            }
+            if (pos > 0 && unitIdx === 0) {
+              out += "ล้าน";
+            }
+          }
+          return out;
+        };
+
+        const intVal = parseInt(intPartStr, 10);
+        const decVal = parseInt(decPartStr, 10);
+        if (intVal === 0 && decVal === 0) return "ศูนย์บาทถ้วน";
+        let result = "";
+        if (intVal > 0) result += readDigits(intPartStr) + "บาท";
+        if (decVal === 0) {
+          result += "ถ้วน";
+        } else {
+          result += readDigits(decPartStr) + "สตางค์";
+        }
+        return result;
+      }
+
+      function fmtNum(n, decimals = 2) {
+        return Number(n).toLocaleString("en-US", {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+      }
+
+      function fmtDashOrNum(n) {
+        return Number(n) === 0 ? "-" : fmtNum(n, 2);
+      }
+
+      function getFormData() {
+        const days = Math.max(0, parseFloat($("f-days-count").value) || 0);
+        const rate = Math.max(0, parseFloat($("f-daily-rate").value) || 0);
+        const gross = days * rate;
+        const vat = Math.max(0, parseFloat($("f-vat").value) || 0);
+        const goods = Math.max(0, gross - vat);
+        const whtRate = Math.max(0, parseFloat($("f-wht-rate").value) || 0);
+        const wht = Math.round((goods * whtRate) / 100 * 100) / 100;
+        const fine = Math.max(0, parseFloat($("f-fine").value) || 0);
+        const net = Math.max(0, gross - wht - fine);
+
+        const day = $("f-day").value.trim();
+        const month = $("f-month").value;
+        const year = $("f-year").value.trim();
+
+        const [grossWhole, grossSatang] = fmtNum(gross, 2).split(".");
+        const [whtWhole, whtSatang] = fmtNum(wht, 2).split(".");
+
+        const fund = $("f-fund-source").value;
+
+        return {
+          memoNo: $("f-memo-no").value.trim(),
+          bkNo: $("f-bk-no").value.trim(),
+          day,
+          month,
+          year,
+          dateFull: `${day} เดือน ${month} พ.ศ. ${year}`,
+          dateShort: `${day} ${month} ${year}`,
+          workDates: $("f-work-dates").value.trim(),
+          daysCount: String(days),
+          rate,
+          gross,
+          grossInt: fmtNum(gross, 0),
+          grossFmt: fmtNum(gross, 2),
+          grossText: numberToThaiBahtText(gross),
+          grossWhole,
+          grossSatang,
+          vat,
+          vatFmt: fmtDashOrNum(vat),
+          goods,
+          goodsFmt: fmtNum(goods, 2),
+          wht,
+          whtFmt: fmtDashOrNum(wht),
+          whtText: numberToThaiBahtText(wht),
+          whtWhole,
+          whtSatang,
+          fine,
+          fineFmt: fmtDashOrNum(fine),
+          net,
+          netFmt: fmtNum(net, 2),
+          fund,
+          chkAdvance: fund === "advance" ? " ✓ " : "   ",
+          chkLoan: fund === "loan" ? " ✓ " : "   ",
+          chkPersonal: fund === "personal" ? " ✓ " : "   ",
+          school: $("f-school").value.trim(),
+          areaOffice: $("f-area-office").value.trim(),
+          schoolTaxId: $("f-school-taxid").value.trim(),
+          schoolAddr: $("f-school-addr").value.trim(),
+          contractNo: $("f-contract-no").value.trim(),
+          contractDate: $("f-contract-date").value.trim(),
+          subject: $("f-subject").value.trim(),
+          to: $("f-to").value.trim(),
+          payeeName: $("f-payee-name").value.trim(),
+          payeeCid: $("f-payee-cid").value.trim(),
+          payeeTaxId: $("f-payee-taxid").value.trim(),
+          payeeAddr: $("f-payee-addr").value.trim(),
+          financeName: $("f-finance-name").value.trim(),
+          directorName: $("f-director-name").value.trim(),
+          directorPos1: $("f-director-pos1").value.trim(),
+          directorPos2: $("f-director-pos2").value.trim()
+        };
+      }
+
+      let currentDocMode = "cook"; // "cook" | "material"
+
+      function syncMaterialDatesFromCook(recalcAmount = true) {
+        if (!$("m-same-dates-as-cook") || !$("m-same-dates-as-cook").checked) return;
+        $("m-day").value = $("f-day").value;
+        $("m-month").value = $("f-month").value;
+        $("m-year").value = $("f-year").value;
+        $("m-work-dates").value = $("f-work-dates").value;
+        $("m-days-count").value = $("f-days-count").value;
+        if (recalcAmount) {
+          const days = Math.max(0, parseFloat($("m-days-count").value) || 0);
+          const rate = Math.max(0, parseFloat($("m-daily-rate").value) || 0);
+          $("m-amount").value = String(Math.round(days * rate));
+        }
+      }
+
+      function renderPreview() {
+        const d = getFormData();
+        $("sum-gross").textContent = `${d.grossFmt} บาท`;
+        $("sum-wht").textContent = `${d.whtFmt} บาท`;
+        $("sum-net").textContent = `${d.netFmt} บาท`;
+
+        document.querySelectorAll("[data-bind]").forEach((el) => {
+          const key = el.getAttribute("data-bind");
+          if (key in d) {
+            el.textContent = d[key];
+          }
+        });
+
+        syncMaterialDatesFromCook(true);
+        if (typeof renderMaterialPreview === "function") {
+          renderMaterialPreview();
+        }
+      }
+
+      // Bind cook form inputs
+      document.querySelectorAll("#cook-form-sections input, #cook-form-sections select, #cook-form-sections textarea").forEach((el) => {
+        el.addEventListener("input", renderPreview);
+        el.addEventListener("change", renderPreview);
+      });
+
+      // Presets are loaded from data.json
+      function applyCookPreset(key) {
+        const p = APP_DATA.presets.cook[key];
+        const fields = { memoNo: 'f-memo-no', bkNo: 'f-bk-no', day: 'f-day', month: 'f-month', year: 'f-year', workDates: 'f-work-dates', daysCount: 'f-days-count', dailyRate: 'f-daily-rate' };
+        Object.entries(fields).forEach(([key, id]) => { $(id).value = p[key]; });
+        renderPreview();
+      }
+      $("btn-preset-oct").addEventListener("click", () => applyCookPreset('october'));
+      $("btn-preset-nov").addEventListener("click", () => applyCookPreset('november'));
+
+      // Page Tabs (Cook mode)
+      document.querySelectorAll("#cook-page-tabs .page-tab").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          document.querySelectorAll("#cook-page-tabs .page-tab").forEach((t) => t.classList.remove("active"));
+          tab.classList.add("active");
+          const target = tab.getAttribute("data-tab");
+          ["page-1", "page-2", "page-3"].forEach((pid) => {
+            const page = $(pid);
+            if (target === "all" || page.getAttribute("data-page") === target) {
+              page.classList.remove("hidden-tab");
+            } else {
+              page.classList.add("hidden-tab");
+            }
+          });
+        });
+      });
+
+      // Document Mode Switching (Cook vs Material)
+      function setDocMode(mode) {
+        currentDocMode = mode;
+        const isCook = mode === "cook";
+        $("mode-tab-cook").classList.toggle("active", isCook);
+        $("mode-tab-material").classList.toggle("active", !isCook);
+
+        $("cook-form-sections").classList.toggle("mode-hidden", !isCook);
+        $("material-form-sections").classList.toggle("mode-hidden", isCook);
+
+        $("cook-presets").classList.toggle("mode-hidden", !isCook);
+        $("material-presets").classList.toggle("mode-hidden", isCook);
+
+        $("cook-page-tabs").classList.toggle("mode-hidden", !isCook);
+        $("material-page-tabs").classList.toggle("mode-hidden", isCook);
+
+        ["page-1", "page-2", "page-3"].forEach((pid) => {
+          $(pid).classList.toggle("mode-hidden", !isCook);
+        });
+        $("page-material").classList.toggle("mode-hidden", isCook);
+
+        $("topbar-subtitle").textContent = isCook
+          ? "ค่าจ้างแม่ครัว: บันทึกข้อความ • ใบสำคัญรับเงิน (บค.) • แบบ บก.28"
+          : "ค่าวัตถุดิบอาหาร: ใบสำคัญรับเงิน (บค.) 1 หน้า";
+      }
+
+      $("mode-tab-cook").addEventListener("click", () => setDocMode("cook"));
+      $("mode-tab-material").addEventListener("click", () => setDocMode("material"));
+
+      // Font Attachment Handling
+      function inferFontVariant(filename) {
+        const low = filename.toLowerCase();
+        const isBold = low.includes("bold") || low.includes("-bd") || low.includes("_bd");
+        const isItalic = low.includes("italic") || low.includes("oblique") || low.includes("-it");
+        return {
+          weight: isBold ? "700" : "400",
+          style: isItalic ? "italic" : "normal",
+          label: `${isBold ? "Bold" : "Regular"}${isItalic ? " Italic" : ""}`
+        };
+      }
+
+      async function handleFontFiles(fileList) {
+        for (const file of fileList) {
+          if (!/\.(ttf|otf)$/i.test(file.name)) continue;
+          const buf = await file.arrayBuffer();
+          const uint8 = new Uint8Array(buf);
+          const variant = inferFontVariant(file.name);
+          const face = new FontFace("CustomTHSarabun", buf, {
+            weight: variant.weight,
+            style: variant.style
+          });
+          await face.load();
+          document.fonts.add(face);
+          attachedFonts.push({
+            name: file.name,
+            weight: variant.weight,
+            style: variant.style,
+            label: variant.label,
+            buffer: uint8
+          });
+        }
+        updateFontUI();
+      }
+
+      function updateFontUI() {
+        const listEl = $("font-file-list");
+        const pill = $("font-status-pill");
+        const clearBtn = $("btn-clear-fonts");
+        listEl.innerHTML = "";
+        if (attachedFonts.length > 0) {
+          pill.textContent = `แนบฟอนต์แล้ว (${attachedFonts.length} ไฟล์)`;
+          pill.classList.add("attached");
+          clearBtn.style.display = "inline-flex";
+          attachedFonts.forEach((f) => {
+            const li = document.createElement("li");
+            li.innerHTML = `<span>${f.name}</span><span>${f.label}</span>`;
+            listEl.appendChild(li);
+          });
+        } else {
+          pill.textContent = "ใช้ฟอนต์ระบบ / Sarabun";
+          pill.classList.remove("attached");
+          clearBtn.style.display = "none";
+        }
+      }
+
+      $("font-file-input").addEventListener("change", (e) => {
+        if (e.target.files.length) handleFontFiles(e.target.files);
+        e.target.value = "";
+      });
+
+      $("btn-clear-fonts").addEventListener("click", () => {
+        attachedFonts.length = 0;
+        document.fonts.forEach((f) => {
+          if (f.family === "CustomTHSarabun") document.fonts.delete(f);
+        });
+        updateFontUI();
+      });
+
+      const dropzone = $("font-dropzone");
+      dropzone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        dropzone.classList.add("dragover");
+      });
+      dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+      dropzone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dropzone.classList.remove("dragover");
+        if (e.dataTransfer.files.length) handleFontFiles(e.dataTransfer.files);
+      });
+
+      function showBanner(msg) {
+        const b = $("export-status");
+        b.textContent = msg;
+        b.classList.add("show");
+        setTimeout(() => b.classList.remove("show"), 6000);
+      }
+
+      function triggerDownload(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      }
+
+      // ==========================================
+      // EXPORT PDF (via html2canvas + jsPDF)
+      // ==========================================
+      $("btn-export-pdf").addEventListener("click", async () => {
+        if (typeof window.html2canvas !== "function" || !window.jspdf || !window.jspdf.jsPDF) {
+          showBanner("ไม่สามารถโหลดไลบรารีสร้าง PDF ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
+          return;
+        }
+        const btn = $("btn-export-pdf");
+        btn.disabled = true;
+        btn.textContent = "กำลังสร้าง PDF...";
+
+        // Temporarily show all pages of the active mode so html2canvas can capture each
+        const activeIds = currentDocMode === "cook" ? ["page-1", "page-2", "page-3"] : ["page-material"];
+        const pages = activeIds.map((pid) => $(pid));
+        const prevHidden = pages.map((p) => p.classList.contains("hidden-tab"));
+        pages.forEach((p) => p.classList.remove("hidden-tab"));
+
+        try {
+          await document.fonts.ready;
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+
+          for (let i = 0; i < pages.length; i++) {
+            const page = pages[i];
+            const prevBorder = page.style.border;
+            const prevShadow = page.style.boxShadow;
+            page.style.border = "none";
+            page.style.boxShadow = "none";
+            const canvas = await window.html2canvas(page, {
+              scale: 4,
+              useCORS: true,
+              backgroundColor: "#ffffff",
+              logging: false
+            });
+            page.style.border = prevBorder;
+            page.style.boxShadow = prevShadow;
+            const imgData = canvas.toDataURL("image/png");
+            if (i > 0) pdf.addPage("a4", "portrait");
+            pdf.addImage(imgData, "PNG", 0, 0, 210, 297, undefined, "FAST");
+          }
+
+          let fname = "";
+          if (currentDocMode === "cook") {
+            const d = getFormData();
+            fname = `ใบสำคัญรับเงินค่าจ้างแม่ครัว_บค_${d.bkNo.replace(/\//g, "-")}.pdf`;
+          } else {
+            const m = getMaterialData();
+            fname = `ใบสำคัญรับเงินค่าวัตถุดิบอาหาร_บค_${m.bkNo.replace(/\//g, "-")}.pdf`;
+          }
+          pdf.save(fname);
+        } catch (err) {
+          showBanner("เกิดข้อผิดพลาดในการสร้าง PDF: " + err.message);
+        } finally {
+          pages.forEach((p, idx) => {
+            if (prevHidden[idx]) p.classList.add("hidden-tab");
+          });
+          btn.disabled = false;
+          btn.textContent = "บันทึกเป็น PDF";
+        }
+      });
+
+      // ==========================================
+      // EXPORT DOCX (OOXML via JSZip + Embedded Fonts)
+      // ==========================================
+      function escXml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&apos;");
+      }
+
+      function rRun(text, opts = {}) {
+        const sz = (opts.sizePt || 16) * 2;
+        const b = opts.bold ? "<w:b/><w:bCs/>" : "";
+        return `<w:r><w:rPr><w:rFonts w:ascii="TH Sarabun New" w:hAnsi="TH Sarabun New" w:cs="TH Sarabun New"/>${b}<w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr><w:t xml:space="preserve">${escXml(text)}</w:t></w:r>`;
+      }
+
+      function pPara(runsXml, opts = {}) {
+        const jc = opts.align ? `<w:jc w:val="${opts.align}"/>` : "";
+        const indent = opts.firstLine ? `<w:ind w:firstLine="${opts.firstLine}"/>` : (opts.left ? `<w:ind w:left="${opts.left}"/>` : "");
+        const spacing = `<w:spacing w:before="${opts.before || 0}" w:after="${opts.after || 40}" w:line="260" w:lineRule="auto"/>`;
+        const border = opts.bottomBorder ? `<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr>` : "";
+        return `<w:p><w:pPr>${border}${spacing}${indent}${jc}</w:pPr>${runsXml}</w:p>`;
+      }
+
+      function dataUriToUint8(dataUri) {
+        const parts = dataUri.split(",");
+        if (parts.length < 2) return null;
+        const bin = atob(parts[1]);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        return arr;
+      }
+
+      $("btn-export-docx").addEventListener("click", async () => {
+        if (typeof window.JSZip !== "function") {
+          showBanner("ไม่สามารถโหลดไลบรารีสร้าง DOCX ได้ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
+          return;
+        }
+        const btn = $("btn-export-docx");
+        btn.disabled = true;
+        btn.textContent = "กำลังสร้าง DOCX...";
+
+        try {
+          const d = getFormData();
+          const zip = new window.JSZip();
+
+          const OX = "http" + "://schemas.openxmlformats.org";
+          const NS_RELS = OX + "/package/2006/relationships";
+          const NS_CT = OX + "/package/2006/content-types";
+          const NS_ODOC = OX + "/officeDocument/2006/relationships";
+          const NS_W = OX + "/wordprocessingml/2006/main";
+          const NS_WP = OX + "/drawingml/2006/wordprocessingDrawing";
+          const NS_A = OX + "/drawingml/2006/main";
+          const NS_PIC = OX + "/drawingml/2006/picture";
+
+          // Check Garuda image
+          const garudaSrc = $("garuda-img").src || "";
+          const garudaBytes = garudaSrc.startsWith("data:image") ? dataUriToUint8(garudaSrc) : null;
+          if (garudaBytes) {
+            zip.file("word/media/image1.png", garudaBytes);
+          }
+
+          zip.file("[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="${NS_CT}">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Default Extension="png" ContentType="image/png"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/fontTable.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml"/>
+</Types>`);
+
+          zip.file("_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${NS_RELS}">
+  <Relationship Id="rId1" Type="${NS_ODOC}/officeDocument" Target="word/document.xml"/>
+</Relationships>`);
+
+          zip.file("word/_rels/document.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="${NS_RELS}">
+  <Relationship Id="rId1" Type="${NS_ODOC}/styles" Target="styles.xml"/>
+  <Relationship Id="rId2" Type="${NS_ODOC}/fontTable" Target="fontTable.xml"/>
+  ${garudaBytes ? `<Relationship Id="rId3" Type="${NS_ODOC}/image" Target="media/image1.png"/>` : ""}
+</Relationships>`);
+
+          zip.file("word/styles.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="${NS_W}">
+  <w:docDefaults>
+    <w:rPrDefault><w:rPr>
+      <w:rFonts w:ascii="TH Sarabun New" w:hAnsi="TH Sarabun New" w:cs="TH Sarabun New"/>
+      <w:sz w:val="32"/><w:szCs w:val="32"/>
+    </w:rPr></w:rPrDefault>
+  </w:docDefaults>
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal">
+    <w:name w:val="Normal"/>
+  </w:style>
+</w:styles>`);
+
+          zip.file("word/fontTable.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:fonts xmlns:w="${NS_W}" xmlns:r="${NS_ODOC}">
+  <w:font w:name="TH Sarabun New">
+    <w:charset w:val="DE"/>
+    <w:family w:val="swiss"/>
+    <w:pitch w:val="variable"/>
+  </w:font>
+</w:fonts>`);
+
+          const xTag = (ns, tag, attrs, inner) => {
+            const name = ns ? ns + ":" + tag : tag;
+            const a = attrs ? " " + attrs : "";
+            return inner === null ? `<${name}${a}/>` : `<${name}${a}>${inner}</${name}>`;
+          };
+          const WP = "wp", A = "a", DPIC = "pic";
+          const garudaDrawing = garudaBytes ? `<w:r><w:drawing>${xTag(WP, "inline", `distT="0" distB="0" distL="0" distR="0" xmlns:${WP}="${NS_WP}"`,
+            xTag(WP, "extent", `cx="540000" cy="590000"`, null) +
+            xTag(WP, "effectExtent", `l="0" t="0" r="0" b="0"`, null) +
+            xTag(WP, "docPr", `id="1" name="Garuda"`, null) +
+            xTag(WP, "cNvGraphicFramePr", "", xTag(A, "graphicFrameLocks", `xmlns:${A}="${NS_A}" noChangeAspect="1"`, null)) +
+            xTag(A, "graphic", `xmlns:${A}="${NS_A}"`,
+              xTag(A, "graphicData", `uri="${NS_PIC}"`,
+                xTag(DPIC, "pic", `xmlns:${DPIC}="${NS_PIC}"`,
+                  xTag(DPIC, "nvPicPr", "",
+                    xTag(DPIC, "cNvPr", `id="0" name="image1.png"`, null) +
+                    xTag(DPIC, "cNvPicPr", "", null)
+                  ) +
+                  xTag(DPIC, "blipFill", "",
+                    xTag(A, "blip", `r:embed="rId3" xmlns:r="${NS_ODOC}"`, null) +
+                    xTag(A, "stretch", "", xTag(A, "fillRect", "", null))
+                  ) +
+                  xTag(DPIC, "spPr", "",
+                    xTag(A, "xfrm", "",
+                      xTag(A, "off", `x="0" y="0"`, null) +
+                      xTag(A, "ext", `cx="540000" cy="590000"`, null)
+                    ) +
+                    xTag(A, "prstGeom", `prst="rect"`, xTag(A, "avLst", "", null))
+                  )
+                )
+              )
+            )
+          )}</w:drawing></w:r>` : "";
+
+          const noBorders = `<w:tblBorders><w:top w:val="none"/><w:left w:val="none"/><w:bottom w:val="none"/><w:right w:val="none"/><w:insideH w:val="none"/><w:insideV w:val="none"/></w:tblBorders>`;
+          const fullBorders = `<w:tblBorders><w:top w:val="single" w:sz="6" w:color="000000"/><w:left w:val="single" w:sz="6" w:color="000000"/><w:bottom w:val="single" w:sz="6" w:color="000000"/><w:right w:val="single" w:sz="6" w:color="000000"/><w:insideH w:val="single" w:sz="6" w:color="000000"/><w:insideV w:val="single" w:sz="6" w:color="000000"/></w:tblBorders>`;
+
+          const amtRow = (label, val) => `<w:tr>
+            <w:tc><w:tcPr><w:tcW w:w="3600" w:type="dxa"/></w:tcPr>${pPara(rRun(label))}</w:tc>
+            <w:tc><w:tcPr><w:tcW w:w="2200" w:type="dxa"/></w:tcPr>${pPara(rRun(val), { align: "right" })}</w:tc>
+            <w:tc><w:tcPr><w:tcW w:w="1000" w:type="dxa"/></w:tcPr>${pPara(rRun("บาท"))}</w:tc>
+          </w:tr>`;
+
+          const pageBreak = `<w:p><w:r><w:br w:type="page"/></w:r></w:p>`;
+
+          const bodyXml = `
+            <!-- PAGE 1: บันทึกข้อความ -->
+            <w:tbl>
+              <w:tblPr><w:tblW w:w="9300" w:type="dxa"/>${noBorders}</w:tblPr>
+              <w:tblGrid><w:gridCol w:w="1400"/><w:gridCol w:w="7900"/></w:tblGrid>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="1400" w:type="dxa"/></w:tcPr>${pPara(garudaDrawing)}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="7900" w:type="dxa"/><w:vAlign w:val="bottom"/></w:tcPr>${pPara(rRun("บันทึกข้อความ", { bold: true, sizePt: 29 }), { align: "center" })}</w:tc>
+              </w:tr>
+            </w:tbl>
+            ${pPara(rRun("ส่วนราชการ  ", { bold: true }) + rRun(d.school))}
+            ${pPara(rRun("ที่  ", { bold: true }) + rRun(d.memoNo + "                    ") + rRun("วันที่  ", { bold: true }) + rRun(d.dateFull))}
+            ${pPara(rRun("เรื่อง  ", { bold: true }) + rRun(d.subject), { bottomBorder: true, after: 80 })}
+            ${pPara(rRun("เรียน  ", { bold: true }) + rRun(d.to), { after: 100 })}
+
+            ${pPara(rRun(`ตามที่โรงเรียนได้จัดจ้างบุคคลประกอบอาหารกลางวัน จำนวน 1 ราย จากผู้รับจ้าง จำนวน ${d.grossInt} บาท (${d.grossText}) ตามบันทึกตกลงจ้าง เลขที่ ${d.contractNo} ลงวันที่ ${d.contractDate} (จากเงินอุดหนุนอาหารกลางวันรับจาก อบต.) นั้น`), { firstLine: 1100 })}
+            ${pPara(rRun("บัดนี้ผู้รับจ้างได้ส่งมอบอาหาร (ตามรายการอาหาร) ถูกต้องครบถ้วนแล้วและกรรมการได้ตรวจสอบเรียบร้อย ครบถ้วนถูกต้องแล้ว ตามระเบียบสำนักนายกรัฐมนตรีว่าด้วยการจัดซื้อจัดจ้างและบริหารพัสดุภาครัฐ พ.ศ.2560 ตามข้อ 175"), { firstLine: 1100 })}
+            ${pPara(rRun("เห็นควรเบิกจ่ายเงินให้แก่ ผู้รับจ้างตามบันทึกข้อตกลงจ้าง โดยมีรายละเอียด ดังนี้"), { firstLine: 1100 })}
+
+            <w:tbl>
+              <w:tblPr><w:tblW w:w="6800" w:type="dxa"/><w:jc w:val="center"/>${noBorders}</w:tblPr>
+              <w:tblGrid><w:gridCol w:w="3600"/><w:gridCol w:w="2200"/><w:gridCol w:w="1000"/></w:tblGrid>
+              ${amtRow("จำนวนเงินขอเบิก", d.grossFmt)}
+              ${amtRow("ภาษีมูลค่าเพิ่ม", d.vatFmt)}
+              ${amtRow("มูลค่าสินค้า", d.goodsFmt)}
+              ${amtRow("หัก ภาษี ณ ที่จ่าย", d.whtFmt)}
+              ${amtRow("ค่าปรับ", d.fineFmt)}
+              ${amtRow("คงเหลือจ่ายจริง", d.netFmt)}
+            </w:tbl>
+
+            ${pPara(rRun(`จึงเรียนมาเพื่อโปรดอนุมัติเบิกจ่ายเงินอุดหนุนอาหารกลางวันรับจาก อบต. ให้แก่ผู้รับจ้าง จำนวน ${d.grossInt} บาท (${d.grossText})`), { firstLine: 1100, before: 80, after: 140 })}
+            <w:tbl>
+              <w:tblPr><w:tblW w:w="9300" w:type="dxa"/>${noBorders}</w:tblPr>
+              <w:tblGrid><w:gridCol w:w="3600"/><w:gridCol w:w="3800"/><w:gridCol w:w="1900"/></w:tblGrid>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="3600" w:type="dxa"/></w:tcPr>${pPara(rRun(""))}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="3800" w:type="dxa"/></w:tcPr>${pPara(rRun("(ลงชื่อ)...................................................."), { align: "center" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1900" w:type="dxa"/></w:tcPr>${pPara(rRun("เจ้าหน้าที่การเงิน"))}</w:tc>
+              </w:tr>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="3600" w:type="dxa"/></w:tcPr>${pPara(rRun(""))}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="3800" w:type="dxa"/></w:tcPr>
+                  ${pPara(rRun(`(${d.financeName})`), { align: "center" })}
+                  ${pPara(rRun(`วันที่ ${d.dateShort}`), { align: "center" })}
+                </w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1900" w:type="dxa"/></w:tcPr>${pPara(rRun(""))}</w:tc>
+              </w:tr>
+            </w:tbl>
+
+            ${pPara(rRun("- อนุมัติ", { bold: true }), { left: 1600, before: 140, after: 100 })}
+            <w:tbl>
+              <w:tblPr><w:tblW w:w="9300" w:type="dxa"/>${noBorders}</w:tblPr>
+              <w:tblGrid><w:gridCol w:w="3600"/><w:gridCol w:w="3800"/><w:gridCol w:w="1900"/></w:tblGrid>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="3600" w:type="dxa"/></w:tcPr>${pPara(rRun(""))}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="3800" w:type="dxa"/></w:tcPr>
+                  ${pPara(rRun("(ลงชื่อ)...................................................."), { align: "center" })}
+                  ${pPara(rRun(`(${d.directorName})`), { align: "center" })}
+                  ${pPara(rRun(d.directorPos1), { align: "center" })}
+                  ${pPara(rRun(d.directorPos2), { align: "center" })}
+                  ${pPara(rRun(`วันที่ ${d.dateShort}`), { align: "center" })}
+                </w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1900" w:type="dxa"/></w:tcPr>${pPara(rRun(""))}</w:tc>
+              </w:tr>
+            </w:tbl>
+
+            ${pageBreak}
+
+            <!-- PAGE 2: ใบสำคัญรับเงิน -->
+            ${pPara(rRun(`บค.  ${d.bkNo}`, { bold: true }), { align: "right" })}
+            ${pPara(rRun("ใบสำคัญรับเงิน", { bold: true, sizePt: 20 }), { align: "center", after: 100 })}
+            ${pPara(rRun(`เขียนที่  ${d.school}`), { left: 4800, after: 20 })}
+            ${pPara(rRun(`วันที่     ${d.dateShort}`), { left: 4800, after: 100 })}
+            ${pPara(rRun(`ข้าพเจ้า ${d.payeeName} อยู่บ้านเลขที่ ${d.payeeAddr} ได้รับเงินจาก ${d.school} ${d.areaOffice} ดังรายการต่อไปนี้`), { firstLine: 800, after: 100 })}
+
+            <w:tbl>
+              <w:tblPr><w:tblW w:w="9300" w:type="dxa"/>${fullBorders}</w:tblPr>
+              <w:tblGrid><w:gridCol w:w="6800"/><w:gridCol w:w="1800"/><w:gridCol w:w="700"/></w:tblGrid>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="6800" w:type="dxa"/></w:tcPr>${pPara(rRun("รายการ", { bold: true }), { align: "center" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="2500" w:type="dxa"/><w:gridSpan w:val="2"/></w:tcPr>${pPara(rRun("จำนวนเงิน", { bold: true }), { align: "center" })}</w:tc>
+              </w:tr>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="6800" w:type="dxa"/></w:tcPr>
+                  ${pPara(rRun(`ได้รับเงินค่าแรงประกอบอาหารโครงการอาหารกลางวันของนักเรียน${d.school} ระหว่างวันที่ ${d.workDates} จำนวน ${d.daysCount} วัน`), { firstLine: 600, after: 240 })}
+                  ${pPara(rRun("เป็นเงิน"), { align: "right" })}
+                </w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1800" w:type="dxa"/><w:vAlign w:val="bottom"/></w:tcPr>${pPara(rRun(d.grossInt), { align: "right" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="700" w:type="dxa"/><w:vAlign w:val="bottom"/></w:tcPr>${pPara(rRun("-"), { align: "center" })}</w:tc>
+              </w:tr>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="6800" w:type="dxa"/><w:tcBorders><w:left w:val="none"/><w:bottom w:val="none"/></w:tcBorders></w:tcPr>${pPara(rRun("รวมเงิน", { bold: true }), { align: "right" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1800" w:type="dxa"/></w:tcPr>${pPara(rRun(d.grossInt, { bold: true }), { align: "right" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="700" w:type="dxa"/></w:tcPr>${pPara(rRun("-", { bold: true }), { align: "center" })}</w:tc>
+              </w:tr>
+            </w:tbl>
+
+            ${pPara(rRun(`จำนวนเงิน (ตัวอักษร) ....${d.grossText}....`), { align: "center", before: 120, after: 140 })}
+
+            <w:tbl>
+              <w:tblPr><w:tblW w:w="9300" w:type="dxa"/>${noBorders}</w:tblPr>
+              <w:tblGrid><w:gridCol w:w="4650"/><w:gridCol w:w="4650"/></w:tblGrid>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="4650" w:type="dxa"/></w:tcPr>
+                  ${pPara(rRun("ค่าใช้ตามใบสำคัญนี้ ข้าพเจ้าได้"))}
+                  ${pPara(rRun("จ่ายเป็นค่าใช้สอย"))}
+                  <w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="1450"/></w:tabs><w:spacing w:before="0" w:after="40" w:line="260" w:lineRule="auto"/></w:pPr>${rRun("และได้ใช้เงิน")}<w:r><w:tab/></w:r>${rRun(`(${d.chkAdvance}) เงินทดรองราชการ`)}</w:p>
+                  <w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="1450"/></w:tabs><w:spacing w:before="0" w:after="40" w:line="260" w:lineRule="auto"/></w:pPr><w:r><w:tab/></w:r>${rRun(`(${d.chkLoan}) เงินยืมราชการ`)}</w:p>
+                  <w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="1450"/></w:tabs><w:spacing w:before="0" w:after="40" w:line="260" w:lineRule="auto"/></w:pPr><w:r><w:tab/></w:r>${rRun(`(${d.chkPersonal}) เงินส่วนตัว`)}</w:p>
+                </w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="4650" w:type="dxa"/></w:tcPr>
+                  ${pPara(rRun("ลงชื่อ........................................ผู้รับเงิน"), { align: "center", before: 80 })}
+                  ${pPara(rRun(`(${d.payeeName})`), { align: "center" })}
+                  ${pPara(rRun("ลงชื่อ........................................ผู้จ่ายเงิน"), { align: "center", before: 160 })}
+                  ${pPara(rRun(`(${d.financeName})`), { align: "center" })}
+                  ${pPara(rRun("เจ้าหน้าที่การเงิน"), { align: "center" })}
+                </w:tc>
+              </w:tr>
+            </w:tbl>
+
+            ${pageBreak}
+
+            <!-- PAGE 3: แบบ บก.28 -->
+            ${pPara(rRun("(แบบ บก.28)", { bold: true, sizePt: 16 }), { align: "right", after: 20 })}
+            ${pPara(rRun("ใบรับรองการหักภาษี ณ ที่จ่าย", { bold: true, sizePt: 18 }), { align: "center", after: 120 })}
+            ${pPara(rRun(`ส่วนราชการ  ${d.school}  เลขประจำตัวผู้เสียภาษีอากร\u00A0(13\u00A0หลัก)\u00A0\u00A0${d.schoolTaxId.replace(/ /g, "\u00A0")}`))}
+            ${pPara(rRun(`ที่อยู่  ${d.schoolAddr}`))}
+            ${pPara(rRun(`ขอรับรองว่าได้หักภาษี ณ ที่จ่าย ตามใบสั่งจ้าง / ใบกำกับภาษี / ใบเสร็จรับเงิน เล่มที่...........เลขที่ ${d.contractNo} ลงวันที่\u00A0${d.contractDate.replace(/ /g, "\u00A0")}`))}
+            ${pPara(rRun(`ชื่อผู้ถูกหัก  ${d.payeeName}  เลขประจำตัวประชาชน\u00A0${d.payeeCid}  เลขประจำตัวผู้เสียภาษีอากร\u00A0(13\u00A0หลัก)\u00A0${d.payeeTaxId}`))}
+            ${pPara(rRun(`ที่อยู่  เลขที่ ${d.payeeAddr}`), { after: 120 })}
+
+            <w:tbl>
+              <w:tblPr><w:tblW w:w="9300" w:type="dxa"/>${fullBorders}</w:tblPr>
+              <w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="2300"/><w:gridCol w:w="1600"/><w:gridCol w:w="1100"/><w:gridCol w:w="500"/><w:gridCol w:w="900"/><w:gridCol w:w="500"/></w:tblGrid>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/></w:tcPr>${pPara(rRun("รายการ", { bold: true, sizePt: 15 }), { align: "center" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="2300" w:type="dxa"/></w:tcPr>${pPara(rRun("ประเภทเงินที่ได้จ่าย", { bold: true, sizePt: 15 }), { align: "center" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1600" w:type="dxa"/></w:tcPr>${pPara(rRun("วัน เดือน ปี ที่จ่าย", { bold: true, sizePt: 15 }), { align: "center" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1600" w:type="dxa"/><w:gridSpan w:val="2"/></w:tcPr>${pPara(rRun("จำนวนเงินได้", { bold: true, sizePt: 15 }), { align: "center" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1400" w:type="dxa"/><w:gridSpan w:val="2"/></w:tcPr>${pPara(rRun("ภาษี", { bold: true, sizePt: 15 }), { align: "center" })}</w:tc>
+              </w:tr>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="2400" w:type="dxa"/></w:tcPr>
+                  ${pPara(rRun("- ภาษีเงินได้นิติบุคคล", { sizePt: 15 }))}
+                  ${pPara(rRun("- ภาษีเงินได้บุคคลธรรมดา", { sizePt: 15 }))}
+                  ${pPara(rRun("- ค่าปรับ", { sizePt: 15 }), { after: 200 })}
+                </w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="2300" w:type="dxa"/></w:tcPr>${pPara(rRun("ค่าจ้างเหมาประกอบอาหารกลางวัน", { sizePt: 15 }))}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1600" w:type="dxa"/></w:tcPr>${pPara(rRun(d.dateShort, { sizePt: 15 }), { align: "center" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1100" w:type="dxa"/></w:tcPr>${pPara(rRun(d.grossWhole, { sizePt: 15 }), { align: "right" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="500" w:type="dxa"/></w:tcPr>${pPara(rRun(d.grossSatang, { sizePt: 15 }), { align: "center" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="900" w:type="dxa"/></w:tcPr>${pPara(rRun(d.whtWhole, { sizePt: 15 }), { align: "right" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="500" w:type="dxa"/></w:tcPr>${pPara(rRun(d.whtSatang, { sizePt: 15 }), { align: "center" })}</w:tc>
+              </w:tr>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="6300" w:type="dxa"/><w:gridSpan w:val="3"/></w:tcPr>${pPara(rRun(`(${d.whtText})`, { bold: true, sizePt: 15 }), { align: "center" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1100" w:type="dxa"/></w:tcPr>${pPara(rRun(d.grossWhole, { bold: true, sizePt: 15 }), { align: "right" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="500" w:type="dxa"/></w:tcPr>${pPara(rRun(d.grossSatang, { bold: true, sizePt: 15 }), { align: "center" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="900" w:type="dxa"/></w:tcPr>${pPara(rRun(d.whtWhole, { bold: true, sizePt: 15 }), { align: "right" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="500" w:type="dxa"/></w:tcPr>${pPara(rRun(d.whtSatang, { bold: true, sizePt: 15 }), { align: "center" })}</w:tc>
+              </w:tr>
+            </w:tbl>
+
+            ${pPara(rRun("ลงชื่อ........................................ผู้จ่ายเงิน"), { left: 3600, align: "center", before: 320 })}
+            ${pPara(rRun(`(${d.directorName})`), { left: 3600, align: "center" })}
+            ${pPara(rRun(d.directorPos1), { left: 3600, align: "center" })}
+            ${pPara(rRun(d.directorPos2), { left: 3600, align: "center" })}
+          `;
+
+          const activeBodyXml = currentDocMode === "cook" ? bodyXml : (() => {
+            const m = getMaterialData();
+            return `
+            <!-- MATERIAL PAGE: ใบสำคัญรับเงินค่าวัตถุดิบอาหาร -->
+            ${pPara(rRun(`บค.  ${m.bkNo}`, { bold: true }), { align: "right" })}
+            ${pPara(rRun("ใบสำคัญรับเงิน", { bold: true, sizePt: 20 }), { align: "center", after: 100 })}
+            ${pPara(rRun(`เขียนที่  ${m.school}`), { left: 4800, after: 20 })}
+            ${pPara(rRun(`วันที่     ${m.dateFull}`), { left: 4800, after: 100 })}
+            ${pPara(rRun(`ข้าพเจ้า ${m.payeeName} อยู่บ้านเลขที่ ${m.payeeAddr} ได้รับเงินจาก ${m.school} ${m.areaOffice} ดังรายการต่อไปนี้`), { firstLine: 800, after: 100 })}
+
+            <w:tbl>
+              <w:tblPr><w:tblW w:w="9300" w:type="dxa"/>${fullBorders}</w:tblPr>
+              <w:tblGrid><w:gridCol w:w="6800"/><w:gridCol w:w="1800"/><w:gridCol w:w="700"/></w:tblGrid>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="6800" w:type="dxa"/></w:tcPr>${pPara(rRun("รายการ", { bold: true }), { align: "center" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="2500" w:type="dxa"/><w:gridSpan w:val="2"/></w:tcPr>${pPara(rRun("จำนวนเงิน", { bold: true }), { align: "center" })}</w:tc>
+              </w:tr>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="6800" w:type="dxa"/></w:tcPr>
+                  ${pPara(rRun(`ได้รับค่าชดเชยเงินยืมเป็นใบรับใบสำคัญ ในการซื้อวัตถุดิบมาใช้ในการประกอบอาหารให้กับนักเรียน${m.school} ระหว่างวันที่ ${m.workDates} จำนวน ${m.daysCount} วัน`), { firstLine: 600, after: 240 })}
+                  ${pPara(rRun("เป็นเงิน"), { align: "right" })}
+                </w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1800" w:type="dxa"/><w:vAlign w:val="bottom"/></w:tcPr>${pPara(rRun(m.amountInt), { align: "right" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="700" w:type="dxa"/><w:vAlign w:val="bottom"/></w:tcPr>${pPara(rRun("-"), { align: "center" })}</w:tc>
+              </w:tr>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="6800" w:type="dxa"/><w:tcBorders><w:left w:val="none"/><w:bottom w:val="none"/></w:tcBorders></w:tcPr>${pPara(rRun("รวมเงิน", { bold: true }), { align: "right" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="1800" w:type="dxa"/></w:tcPr>${pPara(rRun(m.amountInt, { bold: true }), { align: "right" })}</w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="700" w:type="dxa"/></w:tcPr>${pPara(rRun("-", { bold: true }), { align: "center" })}</w:tc>
+              </w:tr>
+            </w:tbl>
+
+            ${pPara(rRun(`จำนวนเงิน (ตัวอักษร) ....${m.amountText}....`), { align: "center", before: 120, after: 140 })}
+
+            <w:tbl>
+              <w:tblPr><w:tblW w:w="9300" w:type="dxa"/>${noBorders}</w:tblPr>
+              <w:tblGrid><w:gridCol w:w="4650"/><w:gridCol w:w="4650"/></w:tblGrid>
+              <w:tr>
+                <w:tc><w:tcPr><w:tcW w:w="4650" w:type="dxa"/></w:tcPr>
+                  ${pPara(rRun("ค่าใช้ตามใบสำคัญนี้ ข้าพเจ้าได้"))}
+                  ${pPara(rRun("จ่ายเป็นค่าใช้สอย"))}
+                  <w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="1450"/></w:tabs><w:spacing w:before="0" w:after="40" w:line="260" w:lineRule="auto"/></w:pPr>${rRun("และได้ใช้เงิน")}<w:r><w:tab/></w:r>${rRun(`(${m.chkAdvance}) เงินทดรองราชการ`)}</w:p>
+                  <w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="1450"/></w:tabs><w:spacing w:before="0" w:after="40" w:line="260" w:lineRule="auto"/></w:pPr><w:r><w:tab/></w:r>${rRun(`(${m.chkLoan}) เงินยืมราชการ`)}</w:p>
+                  <w:p><w:pPr><w:tabs><w:tab w:val="left" w:pos="1450"/></w:tabs><w:spacing w:before="0" w:after="40" w:line="260" w:lineRule="auto"/></w:pPr><w:r><w:tab/></w:r>${rRun(`(${m.chkPersonal}) เงินส่วนตัว`)}</w:p>
+                </w:tc>
+                <w:tc><w:tcPr><w:tcW w:w="4650" w:type="dxa"/></w:tcPr>
+                  ${pPara(rRun("ลงชื่อ........................................ผู้รับเงิน"), { align: "center", before: 80 })}
+                  ${pPara(rRun(`(${m.payeeName})`), { align: "center" })}
+                  ${pPara(rRun("ลงชื่อ........................................ผู้จ่ายเงิน"), { align: "center", before: 160 })}
+                  ${pPara(rRun(`(${m.financeName})`), { align: "center" })}
+                </w:tc>
+              </w:tr>
+            </w:tbl>
+            `;
+          })();
+
+          zip.file("word/document.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="${NS_W}" xmlns:r="${NS_ODOC}">
+  <w:body>
+    ${activeBodyXml}
+    <w:sectPr>
+      <w:pgSz w:w="11906" w:h="16838" w:orient="portrait"/>
+      <w:pgMar w:top="1020" w:right="1134" w:bottom="1020" w:left="1417" w:header="708" w:footer="708" w:gutter="0"/>
+    </w:sectPr>
+  </w:body>
+</w:document>`);
+
+          const blob = await zip.generateAsync({
+            type: "blob",
+            mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+          });
+          const fname = currentDocMode === "cook"
+            ? `ใบสำคัญรับเงินค่าจ้างแม่ครัว_บค_${d.bkNo.replace(/\//g, "-")}.docx`
+            : `ใบสำคัญรับเงินค่าวัตถุดิบอาหาร_บค_${getMaterialData().bkNo.replace(/\//g, "-")}.docx`;
+          triggerDownload(blob, fname);
+        } catch (err) {
+          showBanner("เกิดข้อผิดพลาดในการสร้าง DOCX: " + err.message);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "บันทึกเป็น DOCX";
+        }
+      });
+
+      // Initial render
+      const STORAGE_KEY = "cook_voucher_saved_records_v1";
+      const FORM_FIELD_IDS = [
+        "f-memo-no", "f-bk-no", "f-day", "f-month", "f-year",
+        "f-work-dates", "f-days-count", "f-daily-rate", "f-vat",
+        "f-wht-rate", "f-fine", "f-fund-source",
+        "f-school", "f-area-office", "f-school-taxid", "f-school-addr",
+        "f-contract-no", "f-contract-date", "f-subject", "f-to",
+        "f-payee-name", "f-payee-cid", "f-payee-taxid", "f-payee-addr",
+        "f-finance-name", "f-director-name", "f-director-pos1", "f-director-pos2"
+      ];
+
+      let savedRecords = [];
+      let editingRecordId = null;
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) savedRecords = parsed;
+        }
+      } catch (_) {}
+
+      function persistSavedRecords() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(savedRecords));
+        } catch (_) {}
+      }
+
+      function captureFormFields() {
+        const fields = {};
+        FORM_FIELD_IDS.forEach((fid) => {
+          const el = $(fid);
+          if (el) fields[fid] = el.value;
+        });
+        return fields;
+      }
+
+      function applyFormFields(fields) {
+        if (!fields) return;
+        FORM_FIELD_IDS.forEach((fid) => {
+          const el = $(fid);
+          if (el && fid in fields) {
+            el.value = fields[fid];
+          }
+        });
+        renderPreview();
+      }
+
+      function makeRecordLabel() {
+        const d = getFormData();
+        const dateLabel = d.dateShort.trim() || "ไม่ระบุวันที่";
+        return `${dateLabel} (${d.grossInt})`;
+      }
+
+      function updateSaveButtons() {
+        const saveBtn = $("btn-save-record");
+        const saveNewBtn = $("btn-save-new-record");
+        if (editingRecordId && savedRecords.some((r) => r.id === editingRecordId)) {
+          saveBtn.textContent = "บันทึกอัปเดตรายการ";
+          saveNewBtn.style.display = "inline-flex";
+        } else {
+          editingRecordId = null;
+          saveBtn.textContent = "บันทึกข้อมูลที่กรอก";
+          saveNewBtn.style.display = "none";
+        }
+      }
+
+      function renderSavedList() {
+        const listEl = $("saved-records-list");
+        listEl.innerHTML = "";
+        updateSaveButtons();
+
+        if (savedRecords.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "saved-empty";
+          empty.textContent = "ยังไม่มีรายการที่บันทึกไว้ กด \"บันทึกข้อมูลที่กรอก\" เพื่อเก็บไว้แก้ไขภายหลัง";
+          listEl.appendChild(empty);
+          return;
+        }
+
+        savedRecords.forEach((rec) => {
+          const li = document.createElement("li");
+          li.className = "saved-item" + (rec.id === editingRecordId ? " active" : "");
+
+          const mainBtn = document.createElement("button");
+          mainBtn.type = "button";
+          mainBtn.className = "saved-item-main";
+          mainBtn.title = "คลิกเพื่อโหลดข้อมูลมาแก้ไข";
+
+          const titleSpan = document.createElement("span");
+          titleSpan.textContent = rec.label;
+
+          const subSpan = document.createElement("span");
+          subSpan.className = "saved-item-sub";
+          subSpan.textContent = rec.id === editingRecordId ? "กำลังแก้ไข" : "กดเพื่อแก้ไข";
+
+          mainBtn.appendChild(titleSpan);
+          mainBtn.appendChild(subSpan);
+          mainBtn.addEventListener("click", () => {
+            editingRecordId = rec.id;
+            applyFormFields(rec.fields);
+            renderSavedList();
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "saved-item-del";
+          delBtn.textContent = "ลบ";
+          delBtn.addEventListener("click", () => {
+            savedRecords = savedRecords.filter((r) => r.id !== rec.id);
+            if (editingRecordId === rec.id) editingRecordId = null;
+            persistSavedRecords();
+            renderSavedList();
+          });
+
+          li.appendChild(mainBtn);
+          li.appendChild(delBtn);
+          listEl.appendChild(li);
+        });
+      }
+
+      $("btn-save-record").addEventListener("click", () => {
+        const label = makeRecordLabel();
+        const fields = captureFormFields();
+        if (editingRecordId) {
+          const idx = savedRecords.findIndex((r) => r.id === editingRecordId);
+          if (idx !== -1) {
+            savedRecords[idx] = { id: editingRecordId, label, fields };
+            persistSavedRecords();
+            renderSavedList();
+            return;
+          }
+        }
+        const newId = "rec_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        savedRecords.unshift({ id: newId, label, fields });
+        editingRecordId = newId;
+        persistSavedRecords();
+        renderSavedList();
+      });
+
+      $("btn-save-new-record").addEventListener("click", () => {
+        const label = makeRecordLabel();
+        const fields = captureFormFields();
+        const newId = "rec_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        savedRecords.unshift({ id: newId, label, fields });
+        editingRecordId = newId;
+        persistSavedRecords();
+        renderSavedList();
+      });
+
+      renderPreview();
+      renderSavedList();
+
+      // ==========================================
+      // Multi-Date Thai Calendar Picker
+      // ==========================================
+      const THAI_FULL_MONTHS = [
+        "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+        "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"
+      ];
+      const THAI_SHORT_MONTHS = [
+        "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+        "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+      ];
+
+      let calViewYearCE = 2026;
+      let calViewMonth = 9; // 0-indexed (9 = October)
+      let selectedDateKeys = new Set();
+
+      function dateKey(yCE, mIdx, d) {
+        return `${yCE}-${String(mIdx + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      }
+
+      function parseDateKey(key) {
+        const [y, m, d] = key.split("-").map(Number);
+        return { yCE: y, mIdx: m - 1, day: d };
+      }
+
+      function formatThaiWorkDates(keysSet) {
+        if (!keysSet || keysSet.size === 0) return "";
+        const sorted = Array.from(keysSet).sort().map(parseDateKey);
+
+        // Group into consecutive ranges within same (yCE, mIdx)
+        const monthGroups = [];
+        for (const item of sorted) {
+          let lastGroup = monthGroups[monthGroups.length - 1];
+          if (!lastGroup || lastGroup.yCE !== item.yCE || lastGroup.mIdx !== item.mIdx) {
+            lastGroup = { yCE: item.yCE, mIdx: item.mIdx, ranges: [] };
+            monthGroups.push(lastGroup);
+          }
+          const lastRange = lastGroup.ranges[lastGroup.ranges.length - 1];
+          if (lastRange && lastRange.end + 1 === item.day) {
+            lastRange.end = item.day;
+          } else {
+            lastGroup.ranges.push({ start: item.day, end: item.day });
+          }
+        }
+
+        return monthGroups.map((g, idx) => {
+          const rangeStr = g.ranges
+            .map((r) => (r.start === r.end ? String(r.start) : `${r.start}-${r.end}`))
+            .join(", ");
+          const next = monthGroups[idx + 1];
+          const includeYear = !next || next.yCE !== g.yCE;
+          const yearSuffix = includeYear ? ` ${g.yCE + 543}` : "";
+          return `${rangeStr} ${THAI_SHORT_MONTHS[g.mIdx]}${yearSuffix}`;
+        }).join(", ");
+      }
+
+      function parseThaiWorkDates(text) {
+        const result = new Set();
+        if (!text || !text.trim()) return result;
+        const tokens = text.split(",").map((s) => s.trim()).filter(Boolean);
+        let curYearCE = null;
+        let curMonth = null;
+
+        for (let i = tokens.length - 1; i >= 0; i--) {
+          let tok = tokens[i];
+          const yrMatch = tok.match(/\s*(\d{4})$/);
+          if (yrMatch) {
+            const yrBE = parseInt(yrMatch[1], 10);
+            if (yrBE > 2400) curYearCE = yrBE - 543;
+            tok = tok.slice(0, yrMatch.index).trim();
+          }
+          for (let m = 0; m < THAI_SHORT_MONTHS.length; m++) {
+            if (tok.endsWith(THAI_SHORT_MONTHS[m])) {
+              curMonth = m;
+              tok = tok.slice(0, tok.length - THAI_SHORT_MONTHS[m].length).trim();
+              break;
+            }
+          }
+          if (curYearCE !== null && curMonth !== null) {
+            const rMatch = tok.match(/^(\d{1,2})(?:\s*-\s*(\d{1,2}))?$/);
+            if (rMatch) {
+              const start = parseInt(rMatch[1], 10);
+              const end = rMatch[2] ? parseInt(rMatch[2], 10) : start;
+              for (let d = start; d <= end; d++) {
+                result.add(dateKey(curYearCE, curMonth, d));
+              }
+            }
+          }
+        }
+        return result;
+      }
+
+      function syncCalendarFromInput() {
+        selectedDateKeys = parseThaiWorkDates($("f-work-dates").value);
+        if (selectedDateKeys.size > 0) {
+          const sorted = Array.from(selectedDateKeys).sort();
+          const last = parseDateKey(sorted[sorted.length - 1]);
+          calViewYearCE = last.yCE;
+          calViewMonth = last.mIdx;
+        } else {
+          const yrBE = parseInt($("f-year").value, 10) || 2569;
+          const mIdx = THAI_FULL_MONTHS.indexOf($("f-month").value);
+          calViewYearCE = yrBE - 543;
+          calViewMonth = mIdx >= 0 ? mIdx : 9;
+        }
+      }
+
+      function renderCalendar() {
+        $("cal-month-title").textContent = `${THAI_FULL_MONTHS[calViewMonth]} ${calViewYearCE + 543}`;
+        $("cal-selected-count").textContent = `เลือกแล้ว ${selectedDateKeys.size} วัน`;
+
+        const grid = $("cal-days-grid");
+        grid.innerHTML = "";
+
+        const firstWeekday = new Date(calViewYearCE, calViewMonth, 1).getDay();
+        const daysInMonth = new Date(calViewYearCE, calViewMonth + 1, 0).getDate();
+
+        for (let i = 0; i < firstWeekday; i++) {
+          const empty = document.createElement("span");
+          empty.className = "cal-day empty";
+          grid.appendChild(empty);
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const key = dateKey(calViewYearCE, calViewMonth, d);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cal-day" + (selectedDateKeys.has(key) ? " selected" : "");
+          btn.textContent = String(d);
+          btn.addEventListener("click", () => {
+            if (selectedDateKeys.has(key)) {
+              selectedDateKeys.delete(key);
+            } else {
+              selectedDateKeys.add(key);
+            }
+            $("f-work-dates").value = formatThaiWorkDates(selectedDateKeys);
+            if (selectedDateKeys.size > 0) {
+              $("f-days-count").value = String(selectedDateKeys.size);
+            }
+            renderCalendar();
+            renderPreview();
+          });
+          grid.appendChild(btn);
+        }
+      }
+
+      function openCalendar() {
+        syncCalendarFromInput();
+        renderCalendar();
+        $("work-cal-popover").classList.add("open");
+      }
+
+      function closeCalendar() {
+        $("work-cal-popover").classList.remove("open");
+      }
+
+      $("f-work-dates").addEventListener("click", openCalendar);
+      $("btn-toggle-cal").addEventListener("click", () => {
+        if ($("work-cal-popover").classList.contains("open")) {
+          closeCalendar();
+        } else {
+          openCalendar();
+        }
+      });
+
+      $("work-cal-popover").addEventListener("click", (e) => {
+        e.stopPropagation();
+      });
+
+      $("cal-prev-month").addEventListener("click", (e) => {
+        e.stopPropagation();
+        calViewMonth -= 1;
+        if (calViewMonth < 0) {
+          calViewMonth = 11;
+          calViewYearCE -= 1;
+        }
+        renderCalendar();
+      });
+
+      $("cal-next-month").addEventListener("click", (e) => {
+        e.stopPropagation();
+        calViewMonth += 1;
+        if (calViewMonth > 11) {
+          calViewMonth = 0;
+          calViewYearCE += 1;
+        }
+        renderCalendar();
+      });
+
+      $("cal-clear-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        selectedDateKeys.clear();
+        $("f-work-dates").value = "";
+        renderCalendar();
+        renderPreview();
+      });
+
+      $("cal-done-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeCalendar();
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!e.target || !e.target.isConnected) return;
+        const wrap = $("work-dates-wrap");
+        if (wrap && !wrap.contains(e.target)) {
+          closeCalendar();
+        }
+        const matWrap = $("mat-work-dates-wrap");
+        if (matWrap && !matWrap.contains(e.target)) {
+          closeMatCalendar();
+        }
+      });
+
+      // ==========================================
+      // Material Receipt Logic (Separate Mode)
+      // ==========================================
+      function getMaterialData() {
+        const days = Math.max(0, parseFloat($("m-days-count").value) || 0);
+        const rate = Math.max(0, parseFloat($("m-daily-rate").value) || 0);
+        const amount = Math.max(0, parseFloat($("m-amount").value) || 0);
+        const day = $("m-day").value.trim();
+        const month = $("m-month").value;
+        const year = $("m-year").value.trim();
+        const fund = $("m-fund-source").value;
+
+        return {
+          bkNo: $("m-bk-no").value.trim(),
+          day,
+          month,
+          year,
+          dateFull: `${day} เดือน ${month} พ.ศ. ${year}`,
+          dateShort: `${day} ${month} ${year}`,
+          workDates: $("m-work-dates").value.trim(),
+          daysCount: String(days),
+          rate,
+          amount,
+          amountInt: fmtNum(amount, 0),
+          amountFmt: fmtNum(amount, 2),
+          amountText: numberToThaiBahtText(amount),
+          fund,
+          chkAdvance: fund === "advance" ? " ✓ " : "   ",
+          chkLoan: fund === "loan" ? " ✓ " : "   ",
+          chkPersonal: fund === "personal" ? " ✓ " : "   ",
+          school: $("m-school").value.trim(),
+          areaOffice: $("m-area-office").value.trim(),
+          payeeName: $("m-payee-name").value.trim(),
+          payeeAddr: $("m-payee-addr").value.trim(),
+          financeName: $("m-finance-name").value.trim()
+        };
+      }
+
+      function renderMaterialPreview() {
+        const m = getMaterialData();
+        $("m-sum-total").textContent = `${m.amountFmt} บาท`;
+        $("m-sum-text").textContent = m.amountText;
+
+        document.querySelectorAll("[data-mat-bind]").forEach((el) => {
+          const key = el.getAttribute("data-mat-bind");
+          if (key in m) {
+            el.textContent = m[key];
+          }
+        });
+      }
+
+      $("m-same-dates-as-cook").addEventListener("change", () => {
+        if ($("m-same-dates-as-cook").checked) {
+          syncMaterialDatesFromCook(true);
+        }
+        renderMaterialPreview();
+      });
+
+      ["m-day", "m-month", "m-year", "m-work-dates", "m-days-count"].forEach((id) => {
+        $(id).addEventListener("input", () => {
+          $("m-same-dates-as-cook").checked = false;
+        });
+        $(id).addEventListener("change", () => {
+          $("m-same-dates-as-cook").checked = false;
+        });
+      });
+
+      ["m-days-count", "m-daily-rate"].forEach((id) => {
+        $(id).addEventListener("input", () => {
+          const days = Math.max(0, parseFloat($("m-days-count").value) || 0);
+          const rate = Math.max(0, parseFloat($("m-daily-rate").value) || 0);
+          $("m-amount").value = String(Math.round(days * rate));
+          renderMaterialPreview();
+        });
+      });
+
+      document.querySelectorAll("#material-form-sections input, #material-form-sections select, #material-form-sections textarea").forEach((el) => {
+        if (el.id !== "m-same-dates-as-cook") {
+          el.addEventListener("input", renderMaterialPreview);
+          el.addEventListener("change", renderMaterialPreview);
+        }
+      });
+
+      // Material presets are loaded from data.json
+      function applyMaterialPreset(key) {
+        const p = APP_DATA.presets.material[key];
+        $("m-same-dates-as-cook").checked = false;
+        const fields = { bkNo: 'm-bk-no', day: 'm-day', month: 'm-month', year: 'm-year', workDates: 'm-work-dates', daysCount: 'm-days-count', dailyRate: 'm-daily-rate', amount: 'm-amount' };
+        Object.entries(fields).forEach(([key, id]) => { $(id).value = p[key]; });
+        renderMaterialPreview();
+      }
+      $("btn-mat-preset-oct").addEventListener("click", () => applyMaterialPreset('october'));
+      $("btn-mat-preset-nov").addEventListener("click", () => applyMaterialPreset('november'));
+      $("btn-mat-preset-dec").addEventListener("click", () => applyMaterialPreset('december'));
+
+      // Material Saved Records
+      const MAT_STORAGE_KEY = "food_material_saved_records_v1";
+      const MAT_FIELD_IDS = [
+        "m-bk-no", "m-day", "m-month", "m-year", "m-work-dates",
+        "m-days-count", "m-daily-rate", "m-amount", "m-fund-source",
+        "m-school", "m-area-office", "m-payee-name", "m-payee-addr", "m-finance-name"
+      ];
+
+      let matSavedRecords = [];
+      let matEditingRecordId = null;
+
+      try {
+        const raw = localStorage.getItem(MAT_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) matSavedRecords = parsed;
+        }
+      } catch (_) {}
+
+      function persistMatSavedRecords() {
+        try {
+          localStorage.setItem(MAT_STORAGE_KEY, JSON.stringify(matSavedRecords));
+        } catch (_) {}
+      }
+
+      function captureMatFormFields() {
+        const fields = { "m-same-dates-as-cook": $("m-same-dates-as-cook").checked };
+        MAT_FIELD_IDS.forEach((fid) => {
+          const el = $(fid);
+          if (el) fields[fid] = el.value;
+        });
+        return fields;
+      }
+
+      function applyMatFormFields(fields) {
+        if (!fields) return;
+        $("m-same-dates-as-cook").checked = Boolean(fields["m-same-dates-as-cook"]);
+        MAT_FIELD_IDS.forEach((fid) => {
+          const el = $(fid);
+          if (el && fid in fields) el.value = fields[fid];
+        });
+        if ($("m-same-dates-as-cook").checked) {
+          syncMaterialDatesFromCook(false);
+        }
+        renderMaterialPreview();
+      }
+
+      function makeMatRecordLabel() {
+        const m = getMaterialData();
+        const dateLabel = m.dateShort.trim() || "ไม่ระบุวันที่";
+        return `${dateLabel} (${m.amountInt})`;
+      }
+
+      function updateMatSaveButtons() {
+        const saveBtn = $("btn-mat-save-record");
+        const saveNewBtn = $("btn-mat-save-new-record");
+        if (matEditingRecordId && matSavedRecords.some((r) => r.id === matEditingRecordId)) {
+          saveBtn.textContent = "บันทึกอัปเดตรายการ";
+          saveNewBtn.style.display = "inline-flex";
+        } else {
+          matEditingRecordId = null;
+          saveBtn.textContent = "บันทึกข้อมูลที่กรอก";
+          saveNewBtn.style.display = "none";
+        }
+      }
+
+      function renderMatSavedList() {
+        const listEl = $("mat-saved-records-list");
+        listEl.innerHTML = "";
+        updateMatSaveButtons();
+
+        if (matSavedRecords.length === 0) {
+          const empty = document.createElement("li");
+          empty.className = "saved-empty";
+          empty.textContent = "ยังไม่มีรายการที่บันทึกไว้ กด \"บันทึกข้อมูลที่กรอก\" เพื่อเก็บไว้แก้ไขภายหลัง";
+          listEl.appendChild(empty);
+          return;
+        }
+
+        matSavedRecords.forEach((rec) => {
+          const li = document.createElement("li");
+          li.className = "saved-item" + (rec.id === matEditingRecordId ? " active" : "");
+
+          const mainBtn = document.createElement("button");
+          mainBtn.type = "button";
+          mainBtn.className = "saved-item-main";
+          mainBtn.title = "คลิกเพื่อโหลดข้อมูลมาแก้ไข";
+
+          const titleSpan = document.createElement("span");
+          titleSpan.textContent = rec.label;
+
+          const subSpan = document.createElement("span");
+          subSpan.className = "saved-item-sub";
+          subSpan.textContent = rec.id === matEditingRecordId ? "กำลังแก้ไข" : "กดเพื่อแก้ไข";
+
+          mainBtn.appendChild(titleSpan);
+          mainBtn.appendChild(subSpan);
+          mainBtn.addEventListener("click", () => {
+            matEditingRecordId = rec.id;
+            applyMatFormFields(rec.fields);
+            renderMatSavedList();
+          });
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "saved-item-del";
+          delBtn.textContent = "ลบ";
+          delBtn.addEventListener("click", () => {
+            matSavedRecords = matSavedRecords.filter((r) => r.id !== rec.id);
+            if (matEditingRecordId === rec.id) matEditingRecordId = null;
+            persistMatSavedRecords();
+            renderMatSavedList();
+          });
+
+          li.appendChild(mainBtn);
+          li.appendChild(delBtn);
+          listEl.appendChild(li);
+        });
+      }
+
+      $("btn-mat-save-record").addEventListener("click", () => {
+        const label = makeMatRecordLabel();
+        const fields = captureMatFormFields();
+        if (matEditingRecordId) {
+          const idx = matSavedRecords.findIndex((r) => r.id === matEditingRecordId);
+          if (idx !== -1) {
+            matSavedRecords[idx] = { id: matEditingRecordId, label, fields };
+            persistMatSavedRecords();
+            renderMatSavedList();
+            return;
+          }
+        }
+        const newId = "mat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        matSavedRecords.unshift({ id: newId, label, fields });
+        matEditingRecordId = newId;
+        persistMatSavedRecords();
+        renderMatSavedList();
+      });
+
+      $("btn-mat-save-new-record").addEventListener("click", () => {
+        const label = makeMatRecordLabel();
+        const fields = captureMatFormFields();
+        const newId = "mat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+        matSavedRecords.unshift({ id: newId, label, fields });
+        matEditingRecordId = newId;
+        persistMatSavedRecords();
+        renderMatSavedList();
+      });
+
+      // Material Multi-Date Thai Calendar Picker
+      let matCalViewYearCE = 2026;
+      let matCalViewMonth = 9;
+      let matSelectedDateKeys = new Set();
+
+      function syncMatCalendarFromInput() {
+        matSelectedDateKeys = parseThaiWorkDates($("m-work-dates").value);
+        if (matSelectedDateKeys.size > 0) {
+          const sorted = Array.from(matSelectedDateKeys).sort();
+          const last = parseDateKey(sorted[sorted.length - 1]);
+          matCalViewYearCE = last.yCE;
+          matCalViewMonth = last.mIdx;
+        } else {
+          const yrBE = parseInt($("m-year").value, 10) || 2569;
+          const mIdx = THAI_FULL_MONTHS.indexOf($("m-month").value);
+          matCalViewYearCE = yrBE - 543;
+          matCalViewMonth = mIdx >= 0 ? mIdx : 9;
+        }
+      }
+
+      function renderMatCalendar() {
+        $("mat-cal-month-title").textContent = `${THAI_FULL_MONTHS[matCalViewMonth]} ${matCalViewYearCE + 543}`;
+        $("mat-cal-selected-count").textContent = `เลือกแล้ว ${matSelectedDateKeys.size} วัน`;
+
+        const grid = $("mat-cal-days-grid");
+        grid.innerHTML = "";
+
+        const firstWeekday = new Date(matCalViewYearCE, matCalViewMonth, 1).getDay();
+        const daysInMonth = new Date(matCalViewYearCE, matCalViewMonth + 1, 0).getDate();
+
+        for (let i = 0; i < firstWeekday; i++) {
+          const empty = document.createElement("span");
+          empty.className = "cal-day empty";
+          grid.appendChild(empty);
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const key = dateKey(matCalViewYearCE, matCalViewMonth, d);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "cal-day" + (matSelectedDateKeys.has(key) ? " selected" : "");
+          btn.textContent = String(d);
+          btn.addEventListener("click", () => {
+            $("m-same-dates-as-cook").checked = false;
+            if (matSelectedDateKeys.has(key)) {
+              matSelectedDateKeys.delete(key);
+            } else {
+              matSelectedDateKeys.add(key);
+            }
+            $("m-work-dates").value = formatThaiWorkDates(matSelectedDateKeys);
+            if (matSelectedDateKeys.size > 0) {
+              $("m-days-count").value = String(matSelectedDateKeys.size);
+              const rate = Math.max(0, parseFloat($("m-daily-rate").value) || 0);
+              $("m-amount").value = String(Math.round(matSelectedDateKeys.size * rate));
+            }
+            renderMatCalendar();
+            renderMaterialPreview();
+          });
+          grid.appendChild(btn);
+        }
+      }
+
+      function openMatCalendar() {
+        syncMatCalendarFromInput();
+        renderMatCalendar();
+        $("mat-work-cal-popover").classList.add("open");
+      }
+
+      function closeMatCalendar() {
+        $("mat-work-cal-popover").classList.remove("open");
+      }
+
+      $("m-work-dates").addEventListener("click", openMatCalendar);
+      $("btn-mat-toggle-cal").addEventListener("click", () => {
+        if ($("mat-work-cal-popover").classList.contains("open")) {
+          closeMatCalendar();
+        } else {
+          openMatCalendar();
+        }
+      });
+
+      $("mat-work-cal-popover").addEventListener("click", (e) => e.stopPropagation());
+      $("mat-cal-prev-month").addEventListener("click", (e) => {
+        e.stopPropagation();
+        matCalViewMonth -= 1;
+        if (matCalViewMonth < 0) { matCalViewMonth = 11; matCalViewYearCE -= 1; }
+        renderMatCalendar();
+      });
+      $("mat-cal-next-month").addEventListener("click", (e) => {
+        e.stopPropagation();
+        matCalViewMonth += 1;
+        if (matCalViewMonth > 11) { matCalViewMonth = 0; matCalViewYearCE += 1; }
+        renderMatCalendar();
+      });
+      $("mat-cal-clear-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        $("m-same-dates-as-cook").checked = false;
+        matSelectedDateKeys.clear();
+        $("m-work-dates").value = "";
+        renderMatCalendar();
+        renderMaterialPreview();
+      });
+      $("mat-cal-done-btn").addEventListener("click", (e) => {
+        e.stopPropagation();
+        closeMatCalendar();
+      });
+
+      syncMaterialDatesFromCook(true);
+      renderMaterialPreview();
+      renderMatSavedList();
+    })();
+  </script>
+</body>
+</html>
