@@ -1090,11 +1090,6 @@
               <input type="text" id="m-bk-no" value="" placeholder="เช่น 2/2570">
             </div>
 
-            <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600; color:var(--brand); cursor:pointer; background:#eff6ff; border:1px solid #bfdbfe; padding:8px 10px; border-radius:6px;">
-              <input type="checkbox" id="m-same-dates-as-cook" checked style="width:16px; height:16px; margin:0; cursor:pointer;">
-              <span>ใช้วันที่เบิกและวันที่ปฏิบัติงานเหมือนกับแม่ครัว</span>
-            </label>
-
             <div class="form-grid-3">
               <div class="field">
                 <label for="m-day">วันที่</label>
@@ -1663,15 +1658,6 @@
 
       let currentDocMode = "cook"; // "cook" | "material"
 
-      function syncMaterialDatesFromCook() {
-        if (!$("m-same-dates-as-cook") || !$("m-same-dates-as-cook").checked) return;
-        $("m-day").value = $("f-day").value;
-        $("m-month").value = $("f-month").value;
-        $("m-year").value = $("f-year").value;
-        $("m-work-dates").value = $("f-work-dates").value;
-        $("m-days-count").value = $("f-days-count").value;
-      }
-
       function renderPreview() {
         const d = getFormData();
         $("sum-gross").textContent = `${d.grossFmt} บาท`;
@@ -1684,11 +1670,6 @@
             el.textContent = d[key];
           }
         });
-
-        syncMaterialDatesFromCook();
-        if (typeof renderMaterialPreview === "function") {
-          renderMaterialPreview();
-        }
       }
 
       // Bind cook form inputs
@@ -2730,27 +2711,9 @@
         });
       }
 
-      $("m-same-dates-as-cook").addEventListener("change", () => {
-        if ($("m-same-dates-as-cook").checked) {
-          syncMaterialDatesFromCook();
-        }
-        renderMaterialPreview();
-      });
-
-      ["m-day", "m-month", "m-year", "m-work-dates", "m-days-count"].forEach((id) => {
-        $(id).addEventListener("input", () => {
-          $("m-same-dates-as-cook").checked = false;
-        });
-        $(id).addEventListener("change", () => {
-          $("m-same-dates-as-cook").checked = false;
-        });
-      });
-
       document.querySelectorAll("#material-form-sections input, #material-form-sections select, #material-form-sections textarea").forEach((el) => {
-        if (el.id !== "m-same-dates-as-cook") {
-          el.addEventListener("input", renderMaterialPreview);
-          el.addEventListener("change", renderMaterialPreview);
-        }
+        el.addEventListener("input", renderMaterialPreview);
+        el.addEventListener("change", renderMaterialPreview);
       });
 
       // Material Saved Records
@@ -2779,7 +2742,7 @@
       }
 
       function captureMatFormFields() {
-        const fields = { "m-same-dates-as-cook": $("m-same-dates-as-cook").checked };
+        const fields = {};
         MAT_FIELD_IDS.forEach((fid) => {
           const el = $(fid);
           if (el) fields[fid] = el.value;
@@ -2789,14 +2752,10 @@
 
       function applyMatFormFields(fields) {
         if (!fields) return;
-        $("m-same-dates-as-cook").checked = Boolean(fields["m-same-dates-as-cook"]);
         MAT_FIELD_IDS.forEach((fid) => {
           const el = $(fid);
           if (el && fid in fields) el.value = fields[fid];
         });
-        if ($("m-same-dates-as-cook").checked) {
-          syncMaterialDatesFromCook();
-        }
         renderMaterialPreview();
       }
 
@@ -2945,7 +2904,6 @@
           btn.className = "cal-day" + (matSelectedDateKeys.has(key) ? " selected" : "");
           btn.textContent = String(d);
           btn.addEventListener("click", () => {
-            $("m-same-dates-as-cook").checked = false;
             if (matSelectedDateKeys.has(key)) {
               matSelectedDateKeys.delete(key);
             } else {
@@ -2996,7 +2954,6 @@
       });
       $("mat-cal-clear-btn").addEventListener("click", (e) => {
         e.stopPropagation();
-        $("m-same-dates-as-cook").checked = false;
         matSelectedDateKeys.clear();
         $("m-work-dates").value = "";
         renderMatCalendar();
@@ -3007,7 +2964,6 @@
         closeMatCalendar();
       });
 
-      syncMaterialDatesFromCook();
       renderMaterialPreview();
       renderMatSavedList();
       setDocMode("cook");
