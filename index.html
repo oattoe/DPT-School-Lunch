@@ -813,6 +813,13 @@
         margin: 0;
         page-break-after: always;
       }
+      .a4-page.mode-hidden {
+        display: none !important;
+      }
+      body.mode-cook #page-3,
+      body.mode-material #page-material {
+        page-break-after: auto;
+      }
       .a4-page:last-child { page-break-after: auto; }
     }
   </style>
@@ -826,17 +833,9 @@
         <p id="topbar-subtitle">ค่าจ้างแม่ครัว: บันทึกข้อความ • ใบสำคัญรับเงิน (บค.) • แบบ บก.28</p>
       </div>
       <div class="topbar-actions">
-        <span id="cook-presets" class="preset-bar">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-preset-oct">ตัวอย่าง ต.ค. 69 (2,700.-)</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-preset-nov">ตัวอย่าง พ.ย. 69 (6,300.-)</button>
-        </span>
-        <span id="material-presets" class="preset-bar mode-hidden">
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-mat-preset-oct">ตัวอย่าง ต.ค. 69 (17,469.-)</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-mat-preset-nov">ตัวอย่าง พ.ย. 69 (40,761.-)</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btn-mat-preset-dec">ตัวอย่าง ธ.ค. 69 (34,938.-)</button>
-        </span>
-        <button type="button" class="btn btn-primary" id="btn-export-docx">บันทึกเป็น DOCX</button>
-        <button type="button" class="btn btn-accent" id="btn-export-pdf">บันทึกเป็น PDF</button>
+        <button type="button" class="btn btn-secondary" id="btn-print">พิมพ์เอกสาร (3 หน้า)</button>
+        <button type="button" class="btn btn-primary" id="btn-export-docx">บันทึกเป็น DOCX (3 หน้า)</button>
+        <button type="button" class="btn btn-accent" id="btn-export-pdf">บันทึกเป็น PDF (3 หน้า)</button>
       </div>
     </div>
     <nav class="doc-mode-bar" aria-label="เลือกประเภทเอกสาร">
@@ -880,22 +879,23 @@
           <div class="form-grid-2">
             <div class="field">
               <label for="f-memo-no">ที่ (บันทึกข้อความ)</label>
-              <input type="text" id="f-memo-no" value="10/2570">
+              <input type="text" id="f-memo-no" value="" placeholder="เช่น 10/2570">
             </div>
             <div class="field">
               <label for="f-bk-no">เลขที่ บค. (ใบสำคัญรับเงิน)</label>
-              <input type="text" id="f-bk-no" value="1/2570">
+              <input type="text" id="f-bk-no" value="" placeholder="เช่น 1/2570">
             </div>
           </div>
 
           <div class="form-grid-3">
             <div class="field">
               <label for="f-day">วันที่</label>
-              <input type="text" id="f-day" value="9">
+              <input type="text" id="f-day" value="" placeholder="เช่น 9">
             </div>
             <div class="field">
               <label for="f-month">เดือน</label>
               <select id="f-month">
+                <option value="" selected>-- เลือกเดือน --</option>
                 <option value="มกราคม">มกราคม</option>
                 <option value="กุมภาพันธ์">กุมภาพันธ์</option>
                 <option value="มีนาคม">มีนาคม</option>
@@ -905,21 +905,21 @@
                 <option value="กรกฎาคม">กรกฎาคม</option>
                 <option value="สิงหาคม">สิงหาคม</option>
                 <option value="กันยายน">กันยายน</option>
-                <option value="ตุลาคม" selected>ตุลาคม</option>
+                <option value="ตุลาคม">ตุลาคม</option>
                 <option value="พฤศจิกายน">พฤศจิกายน</option>
                 <option value="ธันวาคม">ธันวาคม</option>
               </select>
             </div>
             <div class="field">
               <label for="f-year">พ.ศ.</label>
-              <input type="text" id="f-year" value="2569">
+              <input type="text" id="f-year" value="" placeholder="เช่น 2569">
             </div>
           </div>
 
           <div class="field date-picker-wrap" id="work-dates-wrap">
             <label for="f-work-dates">ระหว่างวันที่ปฏิบัติงาน</label>
             <div class="cal-input-row">
-              <input type="text" id="f-work-dates" value="28-30 ก.ย., 1-2, 5-6, 8-9 ต.ค. 2569">
+              <input type="text" id="f-work-dates" value="" placeholder="คลิกเพื่อเลือกจากปฏิทิน หรือพิมพ์เอง">
               <button type="button" class="cal-toggle-btn" id="btn-toggle-cal" title="เลือกวันที่จากปฏิทิน" aria-label="เปิดปฏิทินเลือกวัน">📅</button>
             </div>
             <div class="cal-popover" id="work-cal-popover" role="dialog" aria-label="ปฏิทินเลือกวันปฏิบัติงาน">
@@ -933,7 +933,7 @@
               </div>
               <div class="cal-days" id="cal-days-grid"></div>
               <div class="cal-footer">
-                <span id="cal-selected-count">เลือกแล้ว 9 วัน</span>
+                <span id="cal-selected-count">เลือกแล้ว 0 วัน</span>
                 <div style="display:flex; gap:6px;">
                   <button type="button" class="btn btn-secondary btn-sm" id="cal-clear-btn">ล้าง</button>
                   <button type="button" class="btn btn-primary btn-sm" id="cal-done-btn">ตกลง</button>
@@ -945,26 +945,26 @@
           <div class="form-grid-2">
             <div class="field">
               <label for="f-days-count">จำนวนวัน (วัน)</label>
-              <input type="number" id="f-days-count" min="1" step="1" value="9">
+              <input type="number" id="f-days-count" min="1" step="1" value="" placeholder="0">
             </div>
             <div class="field">
               <label for="f-daily-rate">อัตราค่าจ้างต่อวัน (บาท)</label>
-              <input type="number" id="f-daily-rate" min="0" step="1" value="300">
+              <input type="number" id="f-daily-rate" min="0" step="1" value="" placeholder="0">
             </div>
           </div>
 
           <div class="form-grid-3">
             <div class="field">
               <label for="f-vat">ภาษีมูลค่าเพิ่ม</label>
-              <input type="number" id="f-vat" min="0" step="0.01" value="0">
+              <input type="number" id="f-vat" min="0" step="0.01" value="" placeholder="0">
             </div>
             <div class="field">
               <label for="f-wht-rate">หัก ณ ที่จ่าย (%)</label>
-              <input type="number" id="f-wht-rate" min="0" max="100" step="0.5" value="1">
+              <input type="number" id="f-wht-rate" min="0" max="100" step="0.5" value="" placeholder="0">
             </div>
             <div class="field">
               <label for="f-fine">ค่าปรับ (บาท)</label>
-              <input type="number" id="f-fine" min="0" step="0.01" value="0">
+              <input type="number" id="f-fine" min="0" step="0.01" value="" placeholder="0">
             </div>
           </div>
 
@@ -1087,7 +1087,7 @@
           <div class="form-grid">
             <div class="field">
               <label for="m-bk-no">เลขที่ บค. (ใบสำคัญรับเงิน)</label>
-              <input type="text" id="m-bk-no" value="2/2570">
+              <input type="text" id="m-bk-no" value="" placeholder="เช่น 2/2570">
             </div>
 
             <label style="display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600; color:var(--brand); cursor:pointer; background:#eff6ff; border:1px solid #bfdbfe; padding:8px 10px; border-radius:6px;">
@@ -1098,11 +1098,12 @@
             <div class="form-grid-3">
               <div class="field">
                 <label for="m-day">วันที่</label>
-                <input type="text" id="m-day" value="9">
+                <input type="text" id="m-day" value="" placeholder="เช่น 9">
               </div>
               <div class="field">
                 <label for="m-month">เดือน</label>
                 <select id="m-month">
+                  <option value="" selected>-- เลือกเดือน --</option>
                   <option value="มกราคม">มกราคม</option>
                   <option value="กุมภาพันธ์">กุมภาพันธ์</option>
                   <option value="มีนาคม">มีนาคม</option>
@@ -1112,21 +1113,21 @@
                   <option value="กรกฎาคม">กรกฎาคม</option>
                   <option value="สิงหาคม">สิงหาคม</option>
                   <option value="กันยายน">กันยายน</option>
-                  <option value="ตุลาคม" selected>ตุลาคม</option>
+                  <option value="ตุลาคม">ตุลาคม</option>
                   <option value="พฤศจิกายน">พฤศจิกายน</option>
                   <option value="ธันวาคม">ธันวาคม</option>
                 </select>
               </div>
               <div class="field">
                 <label for="m-year">พ.ศ.</label>
-                <input type="text" id="m-year" value="2569">
+                <input type="text" id="m-year" value="" placeholder="เช่น 2569">
               </div>
             </div>
 
             <div class="field date-picker-wrap" id="mat-work-dates-wrap">
               <label for="m-work-dates">ระหว่างวันที่ซื้อวัตถุดิบ / ประกอบอาหาร</label>
               <div class="cal-input-row">
-                <input type="text" id="m-work-dates" value="28-30 ก.ย., 1-2, 5-6, 8-9 ต.ค. 2569">
+                <input type="text" id="m-work-dates" value="" placeholder="คลิกเพื่อเลือกจากปฏิทิน หรือพิมพ์เอง">
                 <button type="button" class="cal-toggle-btn" id="btn-mat-toggle-cal" title="เลือกวันที่จากปฏิทิน" aria-label="เปิดปฏิทินเลือกวัน">📅</button>
               </div>
               <div class="cal-popover" id="mat-work-cal-popover" role="dialog" aria-label="ปฏิทินเลือกวันค่าวัตถุดิบ">
@@ -1140,7 +1141,7 @@
                 </div>
                 <div class="cal-days" id="mat-cal-days-grid"></div>
                 <div class="cal-footer">
-                  <span id="mat-cal-selected-count">เลือกแล้ว 9 วัน</span>
+                  <span id="mat-cal-selected-count">เลือกแล้ว 0 วัน</span>
                   <div style="display:flex; gap:6px;">
                     <button type="button" class="btn btn-secondary btn-sm" id="mat-cal-clear-btn">ล้าง</button>
                     <button type="button" class="btn btn-primary btn-sm" id="mat-cal-done-btn">ตกลง</button>
@@ -1152,11 +1153,11 @@
             <div class="form-grid-2">
               <div class="field">
                 <label for="m-days-count">จำนวนวัน (วัน)</label>
-                <input type="number" id="m-days-count" min="1" step="1" value="9">
+                <input type="number" id="m-days-count" min="1" step="1" value="" placeholder="0">
               </div>
               <div class="field">
                 <label for="m-amount">จำนวนเงิน (บาท)</label>
-                <input type="number" id="m-amount" min="0" step="any" value="17469">
+                <input type="number" id="m-amount" min="0" step="any" value="" placeholder="0">
               </div>
             </div>
 
@@ -1521,72 +1522,7 @@
   </main>
 
   <script>
-    (async function () {
-      const DEFAULT_APP_DATA = {
-        presets: {
-          cook: {
-            october: {
-              memoNo: "10/2570",
-              bkNo: "1/2570",
-              day: "9",
-              month: "ตุลาคม",
-              year: "2569",
-              workDates: "28-30 ก.ย., 1-2, 5-6, 8-9 ต.ค. 2569",
-              daysCount: "9",
-              dailyRate: "300"
-            },
-            november: {
-              memoNo: "11/2570",
-              bkNo: "3/2570",
-              day: "30",
-              month: "พฤศจิกายน",
-              year: "2569",
-              workDates: "2-6, 9-13, 16-20, 23-27, 30 พ.ย. 2569",
-              daysCount: "21",
-              dailyRate: "300"
-            }
-          },
-          material: {
-            october: {
-              bkNo: "2/2570",
-              day: "9",
-              month: "ตุลาคม",
-              year: "2569",
-              workDates: "28-30 ก.ย., 1-2, 5-6, 8-9 ต.ค. 2569",
-              daysCount: "9",
-              amount: "17469"
-            },
-            november: {
-              bkNo: "4/2570",
-              day: "30",
-              month: "พฤศจิกายน",
-              year: "2569",
-              workDates: "2-6, 9-13, 16-20, 23-27, 30 พ.ย. 2569",
-              daysCount: "21",
-              amount: "40761"
-            },
-            december: {
-              bkNo: "6/2570",
-              day: "30",
-              month: "ธันวาคม",
-              year: "2569",
-              workDates: "1-4, 7-9, 14-18, 21-25, 28 ธ.ค. 2569",
-              daysCount: "18",
-              amount: "34938"
-            }
-          }
-        }
-      };
-
-      // Load editable application data from data.json if available, otherwise use inline defaults.
-      let APP_DATA = DEFAULT_APP_DATA;
-      try {
-        const response = await fetch('./data.json', { cache: 'no-cache' });
-        if (response.ok) {
-          APP_DATA = await response.json();
-        }
-      } catch (_) {}
-
+    (function () {
       const $ = (id) => document.getElementById(id);
 
       // State for attached fonts: array of { name, weight, style, buffer (Uint8Array) }
@@ -1665,6 +1601,7 @@
         const day = $("f-day").value.trim();
         const month = $("f-month").value;
         const year = $("f-year").value.trim();
+        const hasDate = Boolean(day || month || year);
 
         const [grossWhole, grossSatang] = fmtNum(gross, 2).split(".");
         const [whtWhole, whtSatang] = fmtNum(wht, 2).split(".");
@@ -1677,8 +1614,8 @@
           day,
           month,
           year,
-          dateFull: `${day} เดือน ${month} พ.ศ. ${year}`,
-          dateShort: `${day} ${month} ${year}`,
+          dateFull: hasDate ? `${day} เดือน ${month} พ.ศ. ${year}` : "",
+          dateShort: hasDate ? `${day} ${month} ${year}`.trim() : "",
           workDates: $("f-work-dates").value.trim(),
           daysCount: String(days),
           rate,
@@ -1760,16 +1697,6 @@
         el.addEventListener("change", renderPreview);
       });
 
-      // Presets
-      function applyCookPreset(key) {
-        const p = APP_DATA.presets.cook[key];
-        const fields = { memoNo: 'f-memo-no', bkNo: 'f-bk-no', day: 'f-day', month: 'f-month', year: 'f-year', workDates: 'f-work-dates', daysCount: 'f-days-count', dailyRate: 'f-daily-rate' };
-        Object.entries(fields).forEach(([k, id]) => { $(id).value = p[k]; });
-        renderPreview();
-      }
-      $("btn-preset-oct").addEventListener("click", () => applyCookPreset('october'));
-      $("btn-preset-nov").addEventListener("click", () => applyCookPreset('november'));
-
       // Page Tabs (Cook mode)
       document.querySelectorAll("#cook-page-tabs .page-tab").forEach((tab) => {
         tab.addEventListener("click", () => {
@@ -1791,14 +1718,14 @@
       function setDocMode(mode) {
         currentDocMode = mode;
         const isCook = mode === "cook";
+        document.body.classList.toggle("mode-cook", isCook);
+        document.body.classList.toggle("mode-material", !isCook);
+
         $("mode-tab-cook").classList.toggle("active", isCook);
         $("mode-tab-material").classList.toggle("active", !isCook);
 
         $("cook-form-sections").classList.toggle("mode-hidden", !isCook);
         $("material-form-sections").classList.toggle("mode-hidden", isCook);
-
-        $("cook-presets").classList.toggle("mode-hidden", !isCook);
-        $("material-presets").classList.toggle("mode-hidden", isCook);
 
         $("cook-page-tabs").classList.toggle("mode-hidden", !isCook);
         $("material-page-tabs").classList.toggle("mode-hidden", isCook);
@@ -1808,6 +1735,11 @@
         });
         $("page-material").classList.toggle("mode-hidden", isCook);
 
+        const pageCountLabel = isCook ? "(3 หน้า)" : "(1 หน้า)";
+        $("btn-print").textContent = `พิมพ์เอกสาร ${pageCountLabel}`;
+        $("btn-export-docx").textContent = `บันทึกเป็น DOCX ${pageCountLabel}`;
+        $("btn-export-pdf").textContent = `บันทึกเป็น PDF ${pageCountLabel}`;
+
         $("topbar-subtitle").textContent = isCook
           ? "ค่าจ้างแม่ครัว: บันทึกข้อความ • ใบสำคัญรับเงิน (บค.) • แบบ บก.28"
           : "ค่าวัตถุดิบอาหาร: ใบสำคัญรับเงิน (บค.) 1 หน้า";
@@ -1815,6 +1747,7 @@
 
       $("mode-tab-cook").addEventListener("click", () => setDocMode("cook"));
       $("mode-tab-material").addEventListener("click", () => setDocMode("material"));
+      $("btn-print").addEventListener("click", () => window.print());
 
       // Font Attachment Handling
       function inferFontVariant(filename) {
@@ -1972,7 +1905,7 @@
             if (prevHidden[idx]) p.classList.add("hidden-tab");
           });
           btn.disabled = false;
-          btn.textContent = "บันทึกเป็น PDF";
+          btn.textContent = `บันทึกเป็น PDF ${currentDocMode === "cook" ? "(3 หน้า)" : "(1 หน้า)"}`;
         }
       });
 
@@ -2376,7 +2309,7 @@
           showBanner("เกิดข้อผิดพลาดในการสร้าง DOCX: " + err.message);
         } finally {
           btn.disabled = false;
-          btn.textContent = "บันทึกเป็น DOCX";
+          btn.textContent = `บันทึกเป็น DOCX ${currentDocMode === "cook" ? "(3 หน้า)" : "(1 หน้า)"}`;
         }
       });
 
@@ -2756,6 +2689,7 @@
         const day = $("m-day").value.trim();
         const month = $("m-month").value;
         const year = $("m-year").value.trim();
+        const hasDate = Boolean(day || month || year);
         const fund = $("m-fund-source").value;
 
         return {
@@ -2763,8 +2697,8 @@
           day,
           month,
           year,
-          dateFull: `${day} เดือน ${month} พ.ศ. ${year}`,
-          dateShort: `${day} ${month} ${year}`,
+          dateFull: hasDate ? `${day} เดือน ${month} พ.ศ. ${year}` : "",
+          dateShort: hasDate ? `${day} ${month} ${year}`.trim() : "",
           workDates: $("m-work-dates").value.trim(),
           daysCount: String(days),
           amount,
@@ -2818,20 +2752,6 @@
           el.addEventListener("change", renderMaterialPreview);
         }
       });
-
-      // Material presets
-      function applyMaterialPreset(key) {
-        const p = APP_DATA.presets.material[key];
-        $("m-same-dates-as-cook").checked = false;
-        const fields = { bkNo: 'm-bk-no', day: 'm-day', month: 'm-month', year: 'm-year', workDates: 'm-work-dates', daysCount: 'm-days-count', amount: 'm-amount' };
-        Object.entries(fields).forEach(([k, id]) => {
-          if ($(id) && p[k] !== undefined) $(id).value = p[k];
-        });
-        renderMaterialPreview();
-      }
-      $("btn-mat-preset-oct").addEventListener("click", () => applyMaterialPreset('october'));
-      $("btn-mat-preset-nov").addEventListener("click", () => applyMaterialPreset('november'));
-      $("btn-mat-preset-dec").addEventListener("click", () => applyMaterialPreset('december'));
 
       // Material Saved Records
       const MAT_STORAGE_KEY = "food_material_saved_records_v1";
@@ -3090,6 +3010,7 @@
       syncMaterialDatesFromCook();
       renderMaterialPreview();
       renderMatSavedList();
+      setDocMode("cook");
     })();
   </script>
 </body>
